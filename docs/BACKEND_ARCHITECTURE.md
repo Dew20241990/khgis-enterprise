@@ -1,6 +1,6 @@
 # Backend architecture
 
-Status: **database built and tested; API not started** (see [PROJECT_STATUS](PROJECT_STATUS.md)).
+Status: **built, tested and connected to the interface** (see [PROJECT_STATUS](PROJECT_STATUS.md)).
 
 ```
 Browser / PWA (React, existing)  ──HTTPS──►  Reverse proxy  ──►  ASP.NET Core 10 API  ──►  PostgreSQL 16 + PostGIS
@@ -11,8 +11,9 @@ Browser / PWA (React, existing)  ──HTTPS──►  Reverse proxy  ──► 
 
 | Topic | Decision | Why |
 |---|---|---|
-| Stack | ASP.NET Core 10, EF Core 10, Npgsql + NetTopologySuite | Requested; chosen by the owner on 2026-12-29 |
-| Schema ownership | SQL files in `backend/database/migrations` are the source. The first EF Core migration executes them; EF entities map to them, and a test will compare the model with the real tables | Exclusion constraints, spatial generated columns, immutable audit and workflow triggers cannot be expressed in EF Core's model alone |
+| Stack | ASP.NET Core 10 minimal API; PostgreSQL through `libpq`, the client library of PostgreSQL itself, by a small binding (`Data/LibPq.cs`, `Data/Db.cs`) | The build environment could not reach `api.nuget.org`, so EF Core and Npgsql could not be installed. The project therefore has **no NuGet dependency**. Only those two files know the driver, so Npgsql can replace it later |
+| Schema ownership | SQL files in `backend/database/migrations`, applied by `migrate.sh` | Exclusion constraints, spatial columns, immutable audit and workflow triggers are SQL features |
+| Answers | `api.*` views build the JSON in the database, with the names used by the TypeScript types of `src/ops` | One definition of each record |
 | Where rules live | The API validates and returns clear errors. The database independently refuses the same critical violations | A bug or a direct SQL connection still cannot close a tour twice or invent a weighbridge weight |
 | Authentication | Short access token (JWT) held in memory; refresh token in a `HttpOnly`, `Secure`, `SameSite=Strict` cookie, rotated at each use. Only its SHA-256 is stored; reuse of an old token revokes the whole family | No token in `localStorage` |
 | Authorization | Permissions per role in `auth.role_permissions`, checked by the API on every endpoint; missing row = refused | Deny by default, editable without redeploying |
@@ -21,10 +22,17 @@ Browser / PWA (React, existing)  ──HTTPS──►  Reverse proxy  ──► 
 | Photographs | Bytes on disk under a random name, metadata and SHA-256 in `ops.files`; type decided from the content, not the name | No base64 in the database |
 | Demo data | Stays in the frontend only. The database ships with no operational record | Demo and institutional data can never mix |
 
-## Projects (planned)
+## Layout
 
-`backend/src/Oures.Domain` (rules, no dependency) · `Oures.Infrastructure` (EF Core, files) · `Oures.Api` (endpoints, DTOs, auth) · `backend/tests` (against a real PostGIS database).
+`backend/src/Oures.Api/Data` (driver, transactions) · `Infrastructure` (sign-in, errors, files, idempotency) · `Modules` (one file per subject) · `backend/tests` (against a real PostGIS database).
 
-## Frontend
+## Interface
 
-`src/ops` already separates rules, permissions, validation and storage (`StorageAdapter`). For institutional data the API becomes the only authority: screens will call an API client, and a failed call shows an error and never falls back to demo data. The existing rule tests in `src/ops/tests` serve as the functional specification of the C# services.
+`src/main.tsx` opens one of two applications that share no data: `src/institution` (default, API only) or the demonstration (`src/DemoApp.tsx`, bundled samples, no API call).
+
+- `core/client.ts` — requests, session, connection state `CONNECTED / SYNCHRONIZING / DISCONNECTED / ERROR`. A request whose answer was lost keeps its idempotency key, so repeating it does not create a second record.
+- `core/store.ts` — records in memory, refreshed from `/changes` every 15 seconds. A copy per account is kept in IndexedDB; when it is shown without a connection, a notice gives its date.
+- `core/outbox.ts` — field work waits on the phone until the server confirms it. Only field operations and repair submissions work offline; every other action needs the server.
+- `public/sw.js` — keeps the application files for an offline start (HTTPS or localhost only). It never stores API answers.
+
+`src/ops/services` and its tests remain the functional specification of the rules; the institutional screens do not run them.

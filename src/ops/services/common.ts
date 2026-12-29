@@ -1,6 +1,6 @@
 import { fail } from '../core/errors';
 import { localDay, type Tx } from '../core/db';
-import type { Activity, CollectionName, Intervention, Sector, SectorAssignment } from '../domain/types';
+import type { CollectionName, Intervention, Sector } from '../domain/types';
 import { sectorAt } from '../geo/sectorGeometry';
 
 export const isDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v);
@@ -34,12 +34,6 @@ export function sectorFor(tx: Tx, sectorId: string | null, lat: number | null, l
   return tx.find('sectors', sectorId) ?? sectorAt(lat, lng, tx.all('sectors'));
 }
 
-export const covers = (a: SectorAssignment, day: string): boolean => a.status !== 'CANCELLED' && a.startDate <= day && (a.endDate === null || a.endDate >= day);
-
-/** Team responsible for a sector and activity on a given day; a temporary replacement takes precedence. */
-export function responsibleAssignment(assignments: readonly SectorAssignment[], sectorId: string, activity: Activity, day: string): SectorAssignment | undefined {
-  const now = assignments.filter((a) => a.sectorId === sectorId && a.activity === activity && covers(a, day));
-  return now.find((a) => a.kind === 'TEMPORARY') ?? now[0];
-}
+export { covers, responsibleAssignment } from '../domain/rules';
 /** Employee record linked to the signed-in account, if any. */
 export const employeeOfActor = (tx: Tx, username = tx.actor.username) => tx.all('employees').find((e) => e.username !== '' && e.username === username);

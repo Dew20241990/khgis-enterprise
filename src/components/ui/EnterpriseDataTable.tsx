@@ -297,7 +297,7 @@ export function EnterpriseDataTable<T extends object>({
         onClick={() => handleSort(col.key, col.sortable)}
         aria-sort={isSorted ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
         className={cn(
-          'font-semibold text-ink-500 dark:text-ink-400 uppercase tracking-wide whitespace-nowrap select-none',
+          'px-3 font-semibold text-ink-500 dark:text-ink-400 uppercase tracking-wide whitespace-nowrap select-none',
           headerDensityClasses[density],
           ALIGN_TEXT[align],
           col.sortable && 'cursor-pointer hover:text-ink-700 dark:hover:text-ink-200',
@@ -332,7 +332,7 @@ export function EnterpriseDataTable<T extends object>({
       key={col.key}
       className={cn(
         densityClasses[density],
-        'text-ink-700 dark:text-ink-200 whitespace-nowrap',
+        'px-3 text-ink-700 dark:text-ink-200 whitespace-nowrap',
         ALIGN_TEXT[col.align ?? 'start'],
         stickyClass(side, 'z-10', 'bg-white dark:bg-ink-900'),
       )}
@@ -393,7 +393,7 @@ export function EnterpriseDataTable<T extends object>({
           )}
           {/* Column visibility */}
           <div className="relative" data-table-menu>
-            <button onClick={() => setOpenMenu(openMenu === 'columns' ? null : 'columns')} aria-expanded={openMenu === 'columns'} className="btn-outline">
+            <button onClick={() => setOpenMenu(openMenu === 'columns' ? null : 'columns')} aria-expanded={openMenu === 'columns'} aria-label={t('columns')} className="btn-outline">
               <Columns3 className="w-4 h-4" /> <span className="hidden sm:inline">{t('columns')}</span>
             </button>
             <AnimatePresence>
@@ -436,7 +436,7 @@ export function EnterpriseDataTable<T extends object>({
           {/* Export */}
           {allowExport && (
             <div className="relative" data-table-menu>
-              <button onClick={() => setOpenMenu(openMenu === 'export' ? null : 'export')} aria-expanded={openMenu === 'export'} aria-haspopup="menu" className="btn-outline">
+              <button onClick={() => setOpenMenu(openMenu === 'export' ? null : 'export')} aria-expanded={openMenu === 'export'} aria-label={t('export')} aria-haspopup="menu" className="btn-outline">
                 <Download className="w-4 h-4" /> <span className="hidden sm:inline">{t('export')}</span>
               </button>
               <AnimatePresence>

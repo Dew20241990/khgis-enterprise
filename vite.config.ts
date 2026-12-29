@@ -4,8 +4,8 @@ import react from '@vitejs/plugin-react';
 import { fileURLToPath, URL } from 'node:url';
 
 export default defineConfig({
-  // GitHub Pages
-  base: '/khgis-enterprise/',
+  // '/' for the institution's server (default). GitHub Pages builds set VITE_BASE=/khgis-enterprise/
+  base: process.env.VITE_BASE ?? '/',
 
   plugins: [react()],
 
@@ -25,6 +25,7 @@ export default defineConfig({
     host: true,
     port: 5173,
     open: true,
+    proxy: { '/api': process.env.OURES_API ?? 'http://127.0.0.1:5080' },
   },
 
   preview: {
@@ -59,6 +60,7 @@ export default defineConfig({
 
   build: {
     target: 'esnext',
+    manifest: true,
     sourcemap: false,
     minify: 'esbuild',
 

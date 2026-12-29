@@ -2,11 +2,11 @@ import type { OpsDb, Tx } from '../core/db';
 import { fail } from '../core/errors';
 import { communeById } from '../domain/admin';
 import type { Container, ContainerStatus, LocationSource, QRCodeRecord, State } from '../domain/types';
+import { parseCode, QR_CODE_FORMAT } from '../domain/rules';
 import { isDay, nextCode, requireText, sectorFor, validLocation } from './common';
 
 export const CONTAINER_PREFIX = 'OU-NAD-KH';
-/** Permanent identifier formats printed on labels: containers, lighting assets and green spaces. */
-export const QR_CODE_FORMAT = /^OU-NAD-(KH|EP|EV)-\d{3,}$/;
+export { parseCode, QR_CODE_FORMAT } from '../domain/rules';
 export const MAX_BATCH = 500;
 
 const TRANSITIONS: Record<ContainerStatus, readonly ContainerStatus[]> = {
@@ -98,14 +98,6 @@ export const replaceContainer = (db: OpsDb, oldId: string, newId: string, reason
 });
 
 export type ScanResult = { kind: 'invalid' } | { kind: 'unknown'; code: string } | { kind: 'found'; code: string; targetType: QrTarget; targetId: string };
-/** Reads a scanned or typed identifier: the bare code, or an address ending with it. */
-export function parseCode(raw: string): string | null {
-  const last = raw.trim().split(/[?#]/)[0].split('/').filter(Boolean).pop() ?? '';
-  let text = last;
-  try { text = decodeURIComponent(last); } catch { /* keep the raw text */ }
-  const value = text.toUpperCase().replace(/\s+/g, '');
-  return QR_CODE_FORMAT.test(value) ? value : null;
-}
 export function resolveScan(state: Pick<State, 'containers' | 'lighting' | 'green'>, raw: string): ScanResult {
   const code = parseCode(raw);
   if (!code) return { kind: 'invalid' };

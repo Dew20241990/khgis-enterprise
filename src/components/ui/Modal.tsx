@@ -39,7 +39,7 @@ export function Modal({ open, onClose, title, subtitle, children, footer, size =
             exit={{ opacity: 0, scale: 0.96, y: 12 }}
             transition={{ duration: 0.2 }}
             role="dialog" aria-modal="true" aria-label={title}
-            className={cn('relative w-full glass-strong rounded-xl3 shadow-lifted max-h-[90vh] flex flex-col', sizes[size])}
+            className={cn('relative w-full bg-white dark:bg-ink-900 rounded-xl3 shadow-lifted max-h-[90vh] flex flex-col', sizes[size])}
           >
             {(title || subtitle) && (
               <div className="flex items-start justify-between px-6 pt-5 pb-4 border-b border-ink-200/70 dark:border-ink-800/70">

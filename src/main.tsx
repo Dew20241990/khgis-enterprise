@@ -1,19 +1,10 @@
-import { StrictMode } from 'react';
+/* eslint-disable react-refresh/only-export-components */
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import App from './App.tsx';
 import './index.css';
-import { loadAllGisLayers } from './lib/gisLoader';
+import { workspace } from './institution/workspace';
 
-// Load and convert all GIS layers (KML → GeoJSON) at startup.
-// The promise is stored so App can show a loading state until ready.
-// Safety timeout ensures the app always loads even if GIS loading hangs.
-const gisReady = Promise.race([
-  loadAllGisLayers().catch(() => {}),
-  new Promise((resolve) => setTimeout(resolve, 8000)),
-]);
+// Two separate applications: the institution's records (central API) and the demonstration (bundled samples).
+const Root = workspace === 'demo' ? lazy(() => import('./DemoRoot')) : lazy(() => import('./institution/InstitutionApp'));
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App gisReadyPromise={gisReady} />
-  </StrictMode>
-);
+createRoot(document.getElementById('root')!).render(<StrictMode><Suspense fallback={null}><Root /></Suspense></StrictMode>);

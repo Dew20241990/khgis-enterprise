@@ -94,6 +94,7 @@ export const opsEnumsModule = defineTriples({
   'oe.quantityKind.ESTIMATED': ['كمية مقدّرة', 'Quantité estimée', 'Estimated'],
   'oe.quantityKind.MEASURED': ['كمية مقيسة', 'Quantité mesurée', 'Measured'],
   'oe.quantityKind.WEIGHBRIDGE': ['مؤكدة بجسر الوزن', 'Confirmée au pont-bascule', 'Weighbridge-confirmed'],
+  'oe.unit.m2': ['م²', 'm²', 'm²'],
   'oe.unit.t': ['طن', 't', 't'],
   'oe.unit.m3': ['م³', 'm³', 'm³'],
   'oe.exceptionType.breakdown': ['عطب', 'Panne', 'Breakdown'],

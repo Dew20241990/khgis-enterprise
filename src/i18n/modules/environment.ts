@@ -9,11 +9,10 @@ export const environmentModule = defineTriples({
     'The containers, vehicles, locations, people and figures on this screen are invented for demonstration. Changes are not kept.',
   ],
   'env.institutional': ['بيانات المؤسسة', 'Données institutionnelles', 'Institutional data'],
-  'env.notConnected': ['غير متصلة', 'Non connecté', 'Not connected'],
-  'env.notConnectedHint': [
-    'لا يوجد خادم مركزي مرتبط بهذه النسخة، لذلك لا تُعرض ولا تُسجَّل أي بيانات حقيقية.',
-    "Aucun serveur central n'est relié à cette version : aucune donnée réelle n'est affichée ni enregistrée.",
-    'No central server is linked to this version, so no real record is shown or stored.',
+  'env.openHint': [
+    'افتح بيانات المؤسسة المحفوظة في الخادم المركزي. لا تختلط أبدا ببيانات العرض.',
+    'Ouvrir les données du serveur central, jamais mêlées à la démonstration.',
+    'Open the records of the central server. They are never mixed with demo data.',
   ],
   'env.logoAlt': ['شعار أوراس نظافة', 'Logo OUReS NADHAF', 'OUReS NADHAF logo'],
 });

@@ -1,8 +1,6 @@
 import type { Activity, CollectionTour, Intervention, Sector, State, Team, WasteRecord, WorkOrder } from './types';
 import { ACTIVITIES, CONTAINER_STATUSES, GPS_STATUSES, SPOT_TYPES } from './types';
-import { isOpenOrder } from '../services/orders';
-import { responsibleAssignment } from '../services/common';
-import { localDay } from '../core/db';
+import { isOpenOrder, localDay, responsibleAssignment } from './rules';
 
 /** Every figure shown by the platform is computed here from stored records. Nothing is estimated or defaulted. */
 export interface Period { from: string; to: string }
@@ -118,16 +116,16 @@ export function alerts(s: State, now: Date): OpsAlert[] {
   const ageH = (iso: string) => (now.getTime() - Date.parse(iso)) / 3_600_000;
   const out: OpsAlert[] = [];
   for (const o of s.workOrders) {
-    if (isOverdue(o, today)) out.push({ id: `od-${o.id}`, kind: 'overdue_order', level: 'critical', label: `${o.ref} · ${o.title}`, to: '/ops/orders', since: o.dueDate! });
-    else if (o.priority === 'critical' && isOpenOrder(o)) out.push({ id: `cr-${o.id}`, kind: 'critical_order', level: 'critical', label: `${o.ref} · ${o.title}`, to: '/ops/orders', since: o.createdAt });
+    if (isOverdue(o, today)) out.push({ id: `od-${o.id}`, kind: 'overdue_order', level: 'critical', label: `${o.ref} · ${o.title}`, to: '/orders', since: o.dueDate! });
+    else if (o.priority === 'critical' && isOpenOrder(o)) out.push({ id: `cr-${o.id}`, kind: 'critical_order', level: 'critical', label: `${o.ref} · ${o.title}`, to: '/orders', since: o.createdAt });
   }
-  for (const t of s.tours) if (t.status === 'IN_PROGRESS' && t.actualDeparture && ageH(t.actualDeparture) > 12) out.push({ id: `lt-${t.id}`, kind: 'long_tour', level: 'warning', label: t.ref, to: `/ops/tours/${t.id}`, since: t.actualDeparture });
-  for (const t of s.tours) if (t.status === 'COMPLETED' && t.actualReturn && ageH(t.actualReturn) > 48) out.push({ id: `lv-${t.id}`, kind: 'late_verification', level: 'warning', label: t.ref, to: `/ops/tours/${t.id}`, since: t.actualReturn });
-  for (const x of s.interventions) if (x.status === 'SUBMITTED' && !x.tourId && ageH(x.submittedAt) > 48) out.push({ id: `li-${x.id}`, kind: 'late_verification', level: 'warning', label: x.ref, to: '/ops/evidence', since: x.submittedAt });
-  for (const c of s.containers) if (c.status === 'MISSING') out.push({ id: `mc-${c.id}`, kind: 'missing_container', level: 'warning', label: c.code, to: '/ops/containers', since: c.updatedAt });
-  for (const x of s.sectors) if (x.status === 'ACTIVE' && !responsibleAssignment(s.assignments, x.id, 'cleanliness', today)) out.push({ id: `us-${x.id}`, kind: 'unassigned_sector', level: 'warning', label: `${x.code} · ${x.nameAr}`, to: '/ops/assignments', since: x.createdAt });
-  for (const p of s.plans) if (p.status === 'ACTIVE' && p.nextDate <= today) out.push({ id: `pd-${p.id}`, kind: 'plan_due', level: 'info', label: p.code, to: '/ops/plans', since: p.nextDate });
-  for (const x of s.points) if (x.spotState === 'OPEN' && x.status === 'ACTIVE') out.push({ id: `os-${x.id}`, kind: 'open_spot', level: 'info', label: `${x.code} · ${x.nameAr}`, to: '/ops/black-spots', since: x.createdAt });
+  for (const t of s.tours) if (t.status === 'IN_PROGRESS' && t.actualDeparture && ageH(t.actualDeparture) > 12) out.push({ id: `lt-${t.id}`, kind: 'long_tour', level: 'warning', label: t.ref, to: `/tours/${t.id}`, since: t.actualDeparture });
+  for (const t of s.tours) if (t.status === 'COMPLETED' && t.actualReturn && ageH(t.actualReturn) > 48) out.push({ id: `lv-${t.id}`, kind: 'late_verification', level: 'warning', label: t.ref, to: `/tours/${t.id}`, since: t.actualReturn });
+  for (const x of s.interventions) if (x.status === 'SUBMITTED' && !x.tourId && ageH(x.submittedAt) > 48) out.push({ id: `li-${x.id}`, kind: 'late_verification', level: 'warning', label: x.ref, to: '/evidence', since: x.submittedAt });
+  for (const c of s.containers) if (c.status === 'MISSING') out.push({ id: `mc-${c.id}`, kind: 'missing_container', level: 'warning', label: c.code, to: '/containers', since: c.updatedAt });
+  for (const x of s.sectors) if (x.status === 'ACTIVE' && !responsibleAssignment(s.assignments, x.id, 'cleanliness', today)) out.push({ id: `us-${x.id}`, kind: 'unassigned_sector', level: 'warning', label: `${x.code} · ${x.nameAr}`, to: '/assignments', since: x.createdAt });
+  for (const p of s.plans) if (p.status === 'ACTIVE' && p.nextDate <= today) out.push({ id: `pd-${p.id}`, kind: 'plan_due', level: 'info', label: p.code, to: '/orders', since: p.nextDate });
+  for (const x of s.points) if (x.spotState === 'OPEN' && x.status === 'ACTIVE') out.push({ id: `os-${x.id}`, kind: 'open_spot', level: 'info', label: `${x.code} · ${x.nameAr}`, to: '/points', since: x.createdAt });
   const rank = { critical: 0, warning: 1, info: 2 };
   return out.sort((a, b) => rank[a.level] - rank[b.level] || a.since.localeCompare(b.since));
 }

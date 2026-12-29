@@ -1,29 +1,35 @@
-# KhGIS Enterprise (AURES AI)
+# OUReS GeoManager
 
-React + TypeScript + Vite platform for urban cleaning and waste management in Khenchela province (Algeria).
-Frontend-only SPA: business data is **demo/mock data held in memory**; there is no backend persistence,
-server-side authentication or real GPS unless you configure and verify those integrations yourself.
+Operations platform of OUReS NADHAF, Khenchela (Algeria): collection tours, sectors and teams, containers and QR labels, public lighting, green spaces, work orders and evidence. Arabic, French, English.
 
-## Quick start
-```
+- `src/institution` — the institutional application. Every record comes from the central API.
+- `backend` — ASP.NET Core 10 API, PostgreSQL 16 / PostGIS.
+- `src` (rest) — the earlier screens, kept as a **demonstration with invented data**. It never calls the API.
+
+State of each function: [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md). Installation: [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md).
+
+## Development
+Needs Node 22, the .NET 10 SDK, `libpq5` and a PostgreSQL 16 server with PostGIS.
+```bash
 npm ci
-cp .env.example .env.local   # optional
-npm run dev
-npm run verify               # typecheck + lint + tests + build
+createdb oures && PGDATABASE=oures backend/database/migrate.sh
+export OURES_DB="host=127.0.0.1 dbname=oures user=… password=…" OURES_JWT_KEY="$(head -c 48 /dev/urandom | base64 -w0)" OURES_FILES=/tmp/oures-files ASPNETCORE_URLS=http://127.0.0.1:5080
+read -rs P; echo "$P" | dotnet run --project backend/src/Oures.Api -- create-admin admin
+dotnet run --project backend/src/Oures.Api &
+npm run dev                       # /api is forwarded to port 5080 (OURES_API to change it)
 ```
 
-## Scripts
-`dev`, `build`, `preview`, `typecheck`, `lint`, `test`, `test:watch`, `verify`, `i18n:audit`, `i18n:find`, `deploy`.
+## Checks
+| Command | Covers |
+|---|---|
+| `npm run verify` | types, lint, unit tests, production build |
+| `backend/database/tests/run.sh` | rules enforced by the database |
+| `backend/tests/run.sh` | the API on a real database |
+| `npm run e2e` | Chrome, API and database together, with several accounts, a phone and connection cuts |
 
-## Configuration
-See `.env.example`: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_DEMO_MODE`, `VITE_TELEMETRY_URL`.
+## The demonstration only
+The points below describe the sample screens, not the institutional application.
 
-## Deployment notes
-- The app is served under `/khgis-enterprise/` (Vite `base`); the router uses the same base. `npm run build` also writes `dist/404.html` so deep links work on static hosts such as GitHub Pages.
-- There is no CI workflow. The public site is the `gh-pages` branch, published by hand with `npm run deploy` (builds, then pushes `dist/`).
-- Demo data is deterministic (seeded); regenerate map layers with `npx tsx scripts/gen-geojson.ts`.
-
-## Honest limitations
 - **Login is a demo gate** (client-side; the demo passwords are in the bundle). Do not use it for real access control. Roles decide which pages open; edit actions are permission-checked only on the work-orders page so far.
 - **Data is demo data in memory.** CRUD edits are lost on reload (no persistence layer yet). Only a few UI settings are remembered, in this browser's `localStorage` (language, theme, sidebar state, the demo session's username, and autosaved form drafts that never include password fields); that storage is neither secure nor shared between users.
 - **The "AI assistant" is not an AI.** It recognises a question by keywords (Arabic, French, English) and runs one of four fixed analyses on the demo data inside the browser: critical open black spots, containers above 90 % full, municipality performance, black-spot concentration. No model, no network call, no free-form chat, no image analysis, no attachments. Results can be exported to CSV.
@@ -33,6 +39,5 @@ See `.env.example`: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_DEMO_MO
 - **Translation is partial.** Typed Arabic/French/English dictionaries cover the shell, the shared components and some pages, but **35 of 41 routes still show some Arabic text when the language is French** (measured in the browser), and the source still has 1,004 hard-coded Arabic lines in 43 files, 356 language-ternary lines and 81 hard-coded Latin lines. A ratchet test stops these numbers from growing. See `docs/I18N.md`.
 - Municipality boundaries, areas and container counts are unverified demo values; the map shows an "unverified" notice.
 - Maps use Leaflet (not MapLibre). Google tiles are not used. Basemap imagery needs internet access.
-- Not implemented: procurement/stock, HR, accounting, QR generation, maintenance and fuel.
 
 See `docs/PROJECT_AUDIT.md`, `docs/ARCHITECTURE.md`, `docs/IMPLEMENTATION_STATUS.md`, `docs/I18N.md`.

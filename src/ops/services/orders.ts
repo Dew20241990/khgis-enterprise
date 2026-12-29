@@ -1,6 +1,8 @@
 import type { OpsDb, Tx } from '../core/db';
 import { fail } from '../core/errors';
 import { OPERATION_TYPES, TARGET_COLLECTION, type GeoLocation, type MaintenancePlan, type OperationType, type OrderActivity, type OrderStatus, type Outcome, type Priority, type TargetType, type WorkOrder } from '../domain/types';
+import { isOpenOrder } from '../domain/rules';
+export { isOpenOrder } from '../domain/rules';
 import { addDays, employeeOfActor, isDay, nextCode, requireText, sectorStamp } from './common';
 import { moveContainer } from './containers';
 import { applyVerifiedEffects, loadPhotos, recordIntervention, refuseSelfApproval } from './interventions';
@@ -16,8 +18,6 @@ const TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
   VERIFIED: ['CLOSED'],
   CLOSED: [], REJECTED: [], CANCELLED: [],
 };
-export const FINISHED: readonly OrderStatus[] = ['CLOSED', 'REJECTED', 'CANCELLED'];
-export const isOpenOrder = (o: WorkOrder): boolean => !FINISHED.includes(o.status) && o.status !== 'VERIFIED';
 const move = (o: WorkOrder, to: OrderStatus): void => {
   if (o.status === 'CLOSED') fail('ALREADY_CLOSED', { ref: o.ref });
   if (!TRANSITIONS[o.status].includes(to)) fail('INVALID_TRANSITION', { from: o.status, to });

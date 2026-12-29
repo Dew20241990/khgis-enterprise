@@ -3,6 +3,7 @@ import { OpsError, fail } from './errors';
 import { roleCan, type OpsPermission } from './permissions';
 import { migrate, SCHEMA_VERSION } from './migrations';
 import { emptyState, type LoadResult, type StorageAdapter, type StoredRecord } from './storage';
+import { localDay } from '../domain/rules';
 import type { AuditEntry, Base, CollectionName, Collections, PhotoRecord, State } from '../domain/types';
 
 export interface Actor { username: string; role: Role }
@@ -81,9 +82,7 @@ function summarise(v: unknown): unknown {
   return v === undefined ? null : v;
 }
 
-export function localDay(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
+export { localDay };
 
 function toState(loaded: LoadResult): State {
   const s = emptyState();

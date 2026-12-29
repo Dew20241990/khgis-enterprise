@@ -136,7 +136,7 @@ function ProtectedRoute({ path, children }: { path: string; children: React.Reac
   return <>{children}</>;
 }
 
-function App({ gisReadyPromise }: { gisReadyPromise: Promise<unknown> }) {
+function DemoApp({ gisReadyPromise }: { gisReadyPromise: Promise<unknown> }) {
   const [gisReady, setGisReady] = useState(false);
   const { isAuthenticated, checkInactivity, touchActivity, hasPermission } = useApp();
   useDocumentSettings();
@@ -234,4 +234,4 @@ function App({ gisReadyPromise }: { gisReadyPromise: Promise<unknown> }) {
   );
 }
 
-export default App;
+export default DemoApp;

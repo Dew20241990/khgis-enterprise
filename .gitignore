@@ -26,3 +26,5 @@ dist-ssr
 backend/**/bin/
 backend/**/obj/
 deploy/.env
+
+deploy/backups/

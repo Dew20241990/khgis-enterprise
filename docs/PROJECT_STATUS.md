@@ -1,27 +1,42 @@
 # Project status — 2026-12-29, branch `feature/oures-geomanager`
 
-## Implemented and verified
+The institutional application, the API and the database work together. `main` was not changed.
 
-| Item | Evidence |
+| Check | Result |
 |---|---|
-| Central database: schema, reference data, migration runner | `backend/database/tests/run.sh`: 52 checks passed on PostgreSQL 16 / PostGIS 3.4.2, including concurrent access and backup/restore |
-| Rules of sectors, assignments, tours, containers/QR, evidence, lighting, green spaces, fleet, GPS (TypeScript, `src/ops`) | 47 automated tests. **Not connected to any screen yet** |
-| Official branding, demo-data banner and badge | 4 language/size combinations × 6 pages in Chrome: correct direction, no overflow, no page error |
+| `npm run verify` | types, lint, 304 tests, production build: pass |
+| `backend/database/tests/run.sh` | 52 of 52 on PostgreSQL 16 / PostGIS 3.4 |
+| `backend/tests/run.sh` | 36 of 36 on a real database |
+| `npm run e2e` | 21 of 21 in Chrome: four accounts, a phone, connection cuts, server stop, 23 screens in three languages and two sizes |
 
-`npm run verify`: typecheck, lint, 289 tests, production build — all pass.
+## Implemented and verified in the browser, down to the database
 
-## Not started
+Sign-in and forced password change · employees, teams, vehicles, accounts, fuel · sector drawing · team assignment · collection points · tour from planning to closure without QR · weighbridge ticket · before and after photographs, phone position · containers from batch registration to service · QR generation and A4 labels (12 of 12 printed codes decoded) · lamp fault from report to closure, which updates the lamp's condition · work kept on the phone without connection and sent once · offline start · dashboard, map, reports with Excel and PDF, audit journal · refusal of administration to a field worker, also by the API.
 
-ASP.NET Core API, authentication server, file storage, frontend connection to the API, screens of the new modules (sector editor, tours, QR labels, field application, reports), offline field mode, Docker Compose, HTTPS and backup scripts.
+## Implemented, not fully verified
 
-**Blocker:** the build environment cannot reach `api.nuget.org`, which supplies Entity Framework Core and the PostgreSQL driver.
+| Function | What is missing |
+|---|---|
+| Docker installation with HTTPS | Never run: container images cannot be downloaded in the build environment. Configuration checked, parts tested outside containers |
+| Camera scanning | Typed codes tested; a real phone camera was not |
+| Phones | Chrome's phone mode only; no physical Android or iPhone |
+| Sector split, merge, boundary change, uncovered areas; boundary import; container replacement; temporary team replacement; recurring plans; incidents; green spaces; role editing; password reset | Server side tested; screens open without error but their forms were not driven by the browser test |
+| Shapefile import | Not tested. GeoJSON, KML and KMZ reading tested on small samples |
+| Map background | Blocked in the build environment; only records were seen on the map |
+| Load | 1,000 containers registered in parallel at database level; no test with many simultaneous users |
 
-## Known limits
+## Not available
 
-- The application still shows only sample data. No real record can be entered yet, and nothing is shared between users.
-- Demo sign-in is client-side and is not security.
-- Requires hardware: GPS devices, printed labels, containers. Requires official data: commune boundaries, confirmation of daïra membership.
+- Live vehicle tracking: no device, no protocol, no receiving service. Positions are entered by hand and labelled so.
+- Bulk import of employees, vehicles, lamps and points from Excel.
+- Map background without Internet. SMS and e-mail notifications. Two-factor sign-in.
 
-## Next
+## Needed from the institution
 
-1. Domain, EF Core mapping and authentication. 2. Geography, sectors, people, vehicles. 3. Tours, points, containers, QR. 4. Lighting, green spaces, work orders. 5. Evidence and field application. 6. LAN deployment, backup and end-to-end tests.
+1. Official commune boundaries. None was invented; the map stays without them until import.
+2. Confirmation of the daïra of the 21 communes from the official text (shown as "to be confirmed").
+3. Real registers, a server, and a first trial team.
+
+## Decision to know
+
+EF Core was requested but could not be installed (`api.nuget.org` blocked). The API reaches PostgreSQL through its own client library instead. See [BACKEND_ARCHITECTURE](BACKEND_ARCHITECTURE.md).

@@ -8,6 +8,7 @@ import { gisModule } from './gis';
 import { reportsModule } from './reports';
 import { uiModule } from './ui';
 import { environmentModule } from './environment';
+import { institutionModule } from './institution';
 import { opsEnumsModule } from './opsEnums';
 import { opsErrorsModule } from './opsErrors';
 import type { Locale } from '../translations';
@@ -24,6 +25,7 @@ export const MODULES = {
   reports: reportsModule,
   ui: uiModule,
   environment: environmentModule,
+  institution: institutionModule,
   opsEnums: opsEnumsModule,
   opsErrors: opsErrorsModule,
 } as const;

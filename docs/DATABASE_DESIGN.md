@@ -28,8 +28,7 @@ Commune-to-daïra membership is stored as `PENDING`: it follows published lists,
 
 ## Limits
 
-- Overlapping working hours of employees and vehicles between assignments are not checked by the database; the API must do it (rule and tests exist in `src/ops/services/assignments.ts`).
-- The target of a `maintenance_plans` row is not a foreign key; the API must check it.
+- Overlapping working hours and the target of a maintenance plan are checked by the API (function `ops.shifts_clash`, module `Order`), not by a table constraint.
 
 ## Commands
 

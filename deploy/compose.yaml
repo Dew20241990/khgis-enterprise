@@ -1,0 +1,54 @@
+name: oures-geomanager
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment: { POSTGRES_DB: oures, POSTGRES_USER: oures_owner, POSTGRES_PASSWORD: "${DB_OWNER_PASSWORD:?run setup.sh first}", TZ: Africa/Algiers }
+    volumes: [ "db:/var/lib/postgresql/data" ]
+    networks: [ inside ]
+    healthcheck: { test: [ "CMD-SHELL", "pg_isready -U oures_owner -d oures -h 127.0.0.1" ], interval: 10s, timeout: 5s, retries: 12 }
+
+  # Applies new migrations, then stops. The API account it creates can neither change the schema nor alter the audit journal.
+  migrate:
+    image: postgis/postgis:16-3.4
+    depends_on: { db: { condition: service_healthy } }
+    environment: { PGHOST: db, PGDATABASE: oures, PGUSER: oures_owner, PGPASSWORD: "${DB_OWNER_PASSWORD}", APP_PASSWORD: "${DB_APP_PASSWORD:?run setup.sh first}" }
+    volumes: [ "../backend/database:/database:ro", "./app-role.sh:/app-role.sh:ro" ]
+    networks: [ inside ]
+    entrypoint: [ "bash", "-c", "/database/migrate.sh && bash /app-role.sh" ]
+
+  app:
+    build: { context: .., dockerfile: deploy/Dockerfile }
+    restart: unless-stopped
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    environment:
+      OURES_DB: "host=db dbname=oures user=oures_app password=${DB_APP_PASSWORD}"
+      OURES_JWT_KEY: "${JWT_KEY:?run setup.sh first}"
+      OURES_TRUSTED_PROXY: "172.30.40.0/24"
+      TZ: Africa/Algiers
+    volumes: [ "files:/data/files" ]
+    networks: [ inside, edge ]
+
+  # The only service reachable from the local network.
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [ app ]
+    ports: [ "80:80", "443:443" ]
+    environment: { SERVER_NAME: "${SERVER_NAME:?run setup.sh first}" }
+    volumes: [ "./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data" ]
+    networks: [ edge ]
+
+  # Run by backup.sh and restore.sh only.
+  tools:
+    image: postgis/postgis:16-3.4
+    profiles: [ tools ]
+    environment: { PGHOST: db, PGDATABASE: oures, PGUSER: oures_owner, PGPASSWORD: "${DB_OWNER_PASSWORD}", OURES_FILES: /data/files, BACKUP_DIR: /backups }
+    volumes: [ "files:/data/files", "./backups:/backups", "./data.sh:/data.sh:ro" ]
+    networks: [ inside ]
+    entrypoint: [ "bash", "/data.sh" ]
+
+networks:
+  inside: { internal: true }
+  edge: { ipam: { config: [ { subnet: 172.30.40.0/24 } ] } }
+volumes: { db: {}, files: {}, caddy: {} }

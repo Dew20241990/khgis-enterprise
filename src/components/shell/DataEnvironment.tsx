@@ -1,7 +1,8 @@
 import { Database, FlaskConical } from 'lucide-react';
+import { switchWorkspace } from '@/institution/workspace';
 import { useApp } from '@/store/appStore';
 
-/** Always-visible label of the data environment, next to the state of the institutional one. */
+/** Always-visible label of the data environment, next to the way back to the institutional one. */
 export function EnvironmentBadge() {
   const { t } = useApp();
   return (
@@ -9,9 +10,9 @@ export function EnvironmentBadge() {
       <span className="chip bg-warning-100 text-warning-800 ring-1 ring-warning-300 dark:bg-warning-600/20 dark:text-warning-200 dark:ring-warning-600/40 whitespace-nowrap">
         <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />{t('env.demo')}
       </span>
-      <span title={t('env.notConnectedHint')} className="chip hidden 2xl:inline-flex bg-ink-100 text-ink-600 ring-1 ring-ink-200 dark:bg-ink-800 dark:text-ink-300 dark:ring-ink-700 whitespace-nowrap">
-        <Database className="h-3.5 w-3.5" aria-hidden="true" />{t('env.institutional')}: {t('env.notConnected')}
-      </span>
+      <button type="button" title={t('env.openHint')} onClick={() => switchWorkspace('operational')} className="chip bg-ink-100 text-ink-700 ring-1 ring-ink-200 hover:bg-ink-200 dark:bg-ink-800 dark:text-ink-200 dark:ring-ink-700 whitespace-nowrap">
+        <Database className="h-3.5 w-3.5" aria-hidden="true" />{t('env.institutional')}
+      </button>
     </div>
   );
 }

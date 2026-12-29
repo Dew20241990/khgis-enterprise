@@ -1,0 +1,11 @@
+# HTTPS with a private certificate authority: works on a local network without Internet or a public domain.
+# Phones and computers must trust its root certificate once (see docs/DEPLOYMENT_GUIDE.md).
+{$SERVER_NAME} {
+	tls internal
+	encode gzip
+	request_body {
+		max_size 25MB
+	}
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy app:8080
+}
