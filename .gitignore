@@ -21,3 +21,8 @@ dist-ssr
 *.sln
 *.sw?
 .env
+
+# Backend
+backend/**/bin/
+backend/**/obj/
+deploy/.env

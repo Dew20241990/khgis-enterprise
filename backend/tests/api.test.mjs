@@ -1,0 +1,246 @@
+// Integration tests: a real API process on a real PostGIS database, using the restricted database role.
+// Run with backend/tests/run.sh.
+import assert from 'node:assert/strict';
+import { test, before, describe } from 'node:test';
+import { randomUUID, createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+
+const URL_ = process.env.API; const PW = 'Str0ng-test-pass!';
+const sql = (q) => execFileSync('psql', ['-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-c', q], { encoding: 'utf8' }).trim();
+class Client {
+  token = null; cookie = null;
+  async raw(method, path, body, headers = {}) {
+    const isBytes = body instanceof Uint8Array;
+    const r = await fetch(URL_ + path, { method, headers: { ...(this.token ? { authorization: `Bearer ${this.token}` } : {}), ...(this.cookie ? { cookie: this.cookie } : {}), ...(body && !isBytes ? { 'content-type': 'application/json' } : {}), ...headers }, body: body === undefined ? undefined : isBytes ? body : JSON.stringify(body) });
+    const set = r.headers.get('set-cookie'); if (set?.startsWith('oures_refresh=')) { this.cookie = set.split(';')[0]; this.setCookie = set; }
+    return r;
+  }
+  async call(method, path, body, headers) { const r = await this.raw(method, path, body, headers); const t = await r.text(); return { status: r.status, body: t ? JSON.parse(t) : null }; }
+  async ok(method, path, body, headers) { const r = await this.call(method, path, body, headers); assert.ok(r.status < 300, `${method} ${path} -> ${r.status} ${JSON.stringify(r.body)}`); return r.body; }
+  post = (p, b, h) => this.ok('POST', '/api/v1' + p, b ?? {}, h); put = (p, b) => this.ok('PUT', '/api/v1' + p, b); get = (p) => this.ok('GET', '/api/v1' + p);
+  async refused(code, method, path, body, headers) { const r = await this.call(method, '/api/v1' + path, body, headers); assert.equal(r.body?.code, code, `${method} ${path} -> ${r.status} ${JSON.stringify(r.body)}`); return r; }
+  async login(u, p = PW) { const s = await this.ok('POST', '/api/v1/auth/login', { username: u, password: p }); this.token = s.accessToken; return s; }
+}
+const box = (x, y, w = 0.01, h = 0.01) => ({ type: 'Polygon', coordinates: [[[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]]] });
+const day = (n = 0) => { const d = new Date(Date.now() + n * 864e5); return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Algiers' }).format(d); };
+const jpg = (seed) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(seed)]);
+const ALL = { days: [0, 1, 2, 3, 4, 5, 6], start: '06:00', end: '12:00' };
+const admin = new Client(); const C = {}; const F = {};
+const photo = (c, seed, cat = 'BEFORE') => c.ok('POST', `/api/v1/files?category=${cat}`, jpg(seed)).then((f) => f.id);
+const list = (c, name) => c.get(`/resources/${name}?pageSize=1000`).then((r) => r.items);
+
+before(async () => {
+  const s = await admin.login('admin', 'First-pass-2026');
+  assert.equal(s.user.mustChangePassword, true);
+  await admin.refused('PASSWORD_CHANGE_REQUIRED', 'GET', '/resources/sectors');
+  await admin.refused('PASSWORD_WEAK', 'POST', '/auth/password', { currentPassword: 'First-pass-2026', newPassword: 'short' });
+  admin.token = (await admin.post('/auth/password', { currentPassword: 'First-pass-2026', newPassword: PW })).accessToken;
+  const roles = { planner: 'DEPARTMENT_MANAGER', supervisor: 'OPERATIONS_SUPERVISOR', supervisor2: 'OPERATIONS_SUPERVISOR', leader: 'TEAM_LEADER', worker: 'FIELD_WORKER', elec: 'FIELD_WORKER', auditor: 'AUDITOR', gis: 'GIS_ADMIN', mech: 'MAINTENANCE_OFFICER' };
+  for (const [u, r] of Object.entries(roles)) {
+    await admin.post('/users', { username: u, displayName: u, password: 'Temp-' + PW, roles: [r] });
+    C[u] = new Client(); await C[u].login(u, 'Temp-' + PW);
+    C[u].token = (await C[u].post('/auth/password', { currentPassword: 'Temp-' + PW, newPassword: PW })).accessToken;
+  }
+  const emp = (nameAr, fn, username = '') => admin.post('/employees', { nameAr, function: fn, username });
+  F.driver = await emp('سائق', 'driver'); F.driver2 = await emp('سائق ٢', 'driver'); F.leader = await emp('رئيس', 'leader', 'leader'); F.worker = await emp('عون', 'collector', 'worker'); F.elec = await emp('كهربائي', 'electrician', 'elec'); F.leader2 = await emp('رئيس ٢', 'leader');
+  const team = (nameAr, activity, ids) => C.planner.post('/teams', { nameAr, activity, memberIds: ids.map((e) => e.id), leaderId: ids[0].id });
+  F.clean = await team('نظافة', 'cleanliness', [F.leader, F.driver, F.worker]); F.clean2 = await team('نظافة ٢', 'cleanliness', [F.leader2, F.driver2]); F.light = await team('إنارة', 'lighting', [F.elec]);
+  F.truck = await C.planner.post('/vehicles', { registration: '00001-100-40', type: 'compactor' }); F.truck2 = await C.planner.post('/vehicles', { registration: '00002-100-40', type: 'tipper' });
+  F.sector = await C.gis.post('/sectors', { nameAr: 'قطاع', communeId: 'khenchela', geometry: box(7.14, 35.42), source: 'fictitious test shape' });
+});
+
+describe('startup and authentication', () => {
+  test('health checks report the migrated database', async () => { const r = await admin.ok('GET', '/health/ready'); assert.equal(r.status, 'ready'); assert.match(r.schema, /^0003/); });
+  test('every endpoint refuses anonymous and forged tokens', async () => {
+    const anon = new Client();
+    for (const [m, p] of [['GET', '/resources/sectors'], ['GET', '/changes'], ['GET', '/map/points?west=7&south=35&east=8&north=36'], ['POST', '/tours'], ['POST', '/files?category=BEFORE'], ['GET', `/files/${randomUUID()}`], ['POST', '/users'], ['PUT', '/roles/AUDITOR/permissions'], ['GET', '/auth/me'], ['GET', '/notifications'], ['GET', '/scan/OU-NAD-KH-000001']])
+      await anon.refused('UNAUTHENTICATED', m, p, m === 'GET' ? undefined : {});
+    const [h, , s] = admin.token.split('.'); const claims = Buffer.from(JSON.stringify({ iss: 'oures', sub: randomUUID(), stamp: randomUUID(), exp: 4e9 })).toString('base64url');
+    anon.token = `${h}.${claims}.${s}`; await anon.refused('UNAUTHENTICATED', 'GET', '/auth/me');
+    anon.token = `${Buffer.from('{"alg":"none"}').toString('base64url')}.${claims}.`; await anon.refused('UNAUTHENTICATED', 'GET', '/auth/me');
+  });
+  test('passwords and tokens are never stored readable', () => {
+    assert.equal(sql(`SELECT count(*) FROM auth.users WHERE password_hash LIKE '%${PW}%' OR length(password_hash) < 60`), '0');
+    assert.equal(sql(`SELECT count(*) FROM audit.log WHERE changes::text ILIKE '%password_hash%'`), '0');
+  });
+  test('refresh rotates the token, and replaying an old one ends the session', async () => {
+    const c = new Client(); await c.login('auditor'); const h = { 'x-requested-with': 'oures' };
+    assert.match(c.setCookie, /httponly/i); assert.match(c.setCookie, /secure/i); assert.match(c.setCookie, /samesite=strict/i);
+    const first = c.cookie; await c.refused('UNAUTHENTICATED', 'POST', '/auth/refresh', undefined);
+    c.cookie = first; await c.ok('POST', '/api/v1/auth/refresh', undefined, h); const second = c.cookie; assert.notEqual(first, second);
+    sql(`UPDATE auth.refresh_tokens SET rotated_at = now() - interval '1 minute' WHERE rotated_at IS NOT NULL`);
+    c.cookie = first; await c.refused('UNAUTHENTICATED', 'POST', '/auth/refresh', undefined, h);
+    c.cookie = second; await c.refused('UNAUTHENTICATED', 'POST', '/auth/refresh', undefined, h);
+  });
+  test('logout ends the session', async () => { const c = new Client(); await c.login('auditor'); const k = c.cookie; await c.raw('POST', '/api/v1/auth/logout'); c.cookie = k; await c.refused('UNAUTHENTICATED', 'POST', '/auth/refresh', undefined, { 'x-requested-with': 'oures' }); });
+  test('five wrong passwords lock the account', async () => {
+    await admin.post('/users', { username: 'locky', displayName: 'x', password: 'Temp-' + PW, roles: ['AUDITOR'] }); const c = new Client();
+    for (let i = 0; i < 5; i++) await c.refused('INVALID_CREDENTIALS', 'POST', '/auth/login', { username: 'locky', password: 'wrong' });
+    await c.refused('ACCOUNT_LOCKED', 'POST', '/auth/login', { username: 'locky', password: 'Temp-' + PW });
+    await c.refused('INVALID_CREDENTIALS', 'POST', '/auth/login', { username: 'nobody', password: 'x' });
+  });
+  test('deactivation takes effect immediately', async () => {
+    const u = await admin.post('/users', { username: 'leaver', displayName: 'x', password: 'Temp-' + PW, roles: ['AUDITOR'] }); const c = new Client(); await c.login('leaver', 'Temp-' + PW); await c.get('/auth/me');
+    await admin.put(`/users/${u.id}`, { isActive: false }); await c.refused('UNAUTHENTICATED', 'GET', '/auth/me'); await c.refused('INVALID_CREDENTIALS', 'POST', '/auth/login', { username: 'leaver', password: 'Temp-' + PW });
+    await admin.refused('SELF_LOCKOUT', 'PUT', `/users/${(await admin.get('/auth/me')).id}`, { isActive: false });
+  });
+});
+
+describe('authorization on the server', () => {
+  test('each role is limited to its permissions', async () => {
+    await C.auditor.refused('FORBIDDEN', 'POST', '/employees', { nameAr: 'x', function: 'other' }); await C.worker.refused('FORBIDDEN', 'POST', '/tours', { date: day(), sectorId: F.sector.id, plannedDeparture: '06:00' });
+    await C.worker.refused('FORBIDDEN', 'GET', '/resources/audit'); await C.planner.refused('FORBIDDEN', 'GET', '/resources/users'); await C.planner.refused('FORBIDDEN', 'POST', '/sectors', {});
+    await C.planner.refused('FORBIDDEN', 'PUT', `/employees/${F.leader2.id}`, { nameAr: 'x', function: 'leader', username: 'planner' });
+  });
+  test('telephone numbers are hidden from field workers', async () => {
+    const e = await C.planner.post('/employees', { nameAr: 'هاتف', function: 'other', phone: '0550' });
+    assert.equal((await list(C.planner, 'employees')).find((x) => x.id === e.id).phone, '0550'); assert.equal((await list(C.worker, 'employees')).find((x) => x.id === e.id).phone, '');
+  });
+  test('a change of role permissions applies at once', async () => {
+    const perms = (await list(admin, 'roles')).find((r) => r.code === 'AUDITOR').permissions;
+    await admin.put('/roles/AUDITOR/permissions', { permissions: ['ops.view'] }); await C.auditor.refused('FORBIDDEN', 'GET', '/resources/audit'); await admin.put('/roles/AUDITOR/permissions', { permissions: perms }); await C.auditor.get('/resources/audit');
+  });
+  test('the API database role cannot rewrite history', () => {
+    const r = (q) => { try { execFileSync('psql', ['-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-c', `SET ROLE oures_api; ${q}`], { stdio: 'pipe' }); return 'accepted'; } catch (e) { return String(e.stderr); } };
+    for (const q of ['UPDATE audit.log SET username = $$x$$', 'INSERT INTO audit.log (username, action, entity, entity_id) VALUES ($$x$$,$$x$$,$$x$$,$$x$$)', 'DELETE FROM ops.interventions', 'ALTER TABLE ops.collection_tours DISABLE TRIGGER ALL', 'INSERT INTO ops.tour_transitions VALUES ($$PLANNED$$,$$CLOSED$$)']) assert.match(r(q), /permission denied|must be owner/, q);
+  });
+});
+
+describe('registers', () => {
+  test('validates values, unknown fields and duplicates', async () => {
+    const v = { registration: '9', type: 'tipper' };
+    await C.planner.refused('INVALID_VALUE', 'POST', '/vehicles', { ...v, gpsStatus: 'CONNECTED' }); await C.planner.refused('INVALID_VALUE', 'POST', '/vehicles', { ...v, type: 'spaceship' });
+    await C.planner.refused('DUPLICATE_CODE', 'POST', '/vehicles', { registration: '00001 -100-40', type: 'tipper' }); await C.planner.refused('INVALID_REFERENCE', 'POST', '/vehicles', { ...v, teamId: randomUUID() });
+    await C.planner.refused('DRIVER_FUNCTION', 'POST', '/vehicles', { ...v, driverId: F.leader.id }); await C.planner.refused('LEADER_NOT_MEMBER', 'POST', '/teams', { nameAr: 'x', activity: 'green', memberIds: [F.elec.id], leaderId: F.leader.id });
+    await C.planner.refused('LOCATION_INVALID', 'POST', '/points', { type: 'public_point', nameAr: 'x', communeId: 'khenchela', lat: 135, lng: 7 });
+    const evil = await C.planner.post('/points', { type: 'public_point', nameAr: "'); DROP TABLE ops.sectors; --", communeId: 'khenchela' }); assert.match(evil.nameAr, /DROP TABLE/); assert.ok((await list(admin, 'sectors')).length);
+  });
+  test('refuses to overwrite a record changed by someone else', async () => {
+    const v = await C.planner.post('/vehicles', { registration: '777', type: 'pickup' }); const body = { registration: '777', type: 'pickup' };
+    const n = await C.planner.put(`/vehicles/${v.id}`, { ...body, notes: 'a', version: v.version }); assert.notEqual(n.version, v.version); await C.planner.refused('STALE_RECORD', 'PUT', `/vehicles/${v.id}`, { ...body, notes: 'b', version: v.version });
+  });
+  test('paginates and reports the total', async () => { const r = await admin.get('/resources/communes?pageSize=10&page=3'); assert.equal(r.total, 21); assert.equal(r.items.length, 1); });
+  test('records every change in the journal with its author', async () => {
+    const a = (await admin.get('/resources/audit?pageSize=1000')).items.find((x) => x.entity === 'vehicles' && x.changes?.notes); assert.equal(a.actor, 'planner'); assert.deepEqual(a.changes.notes, { from: '', to: 'a' });
+  });
+  test('the change feed names what to reload', async () => { const { cursor } = await admin.get('/changes'); await C.planner.post('/equipment', { nameAr: 'مكنسة', category: 'tool', quantity: 5 }); const n = await admin.get(`/changes?since=${cursor}`); assert.ok(n.cursor > cursor); assert.deepEqual(n.tables, ['equipment']); });
+});
+
+describe('geography (PostGIS)', () => {
+  const S = (x, extra = {}) => ({ nameAr: 'ق', communeId: 'babar', geometry: box(x, 35.1), source: 'fictitious', ...extra });
+  test('refuses invalid shapes, overlaps and projected coordinates', async () => {
+    const g = C.gis; await g.refused('GEOM_SELF_INTERSECT', 'POST', '/sectors', S(7, { geometry: { type: 'Polygon', coordinates: [[[7, 35], [7.1, 35.1], [7.1, 35], [7, 35.1], [7, 35]]] } }));
+    await g.refused('GEOM_INVALID', 'POST', '/sectors', S(7, { geometry: { type: 'Point', coordinates: [7, 35] } })); await g.refused('IMPORT_CRS', 'POST', '/sectors', S(7, { geometry: box(780000, 3900000, 10, 10) }));
+    await g.post('/sectors', S(7.0)); await g.refused('GEOM_OVERLAP', 'POST', '/sectors', S(7.005)); await g.post('/sectors', S(7.01));
+  });
+  test('splits, merges, and moves assets with the boundary', async () => {
+    const g = C.gis; const s = await g.post('/sectors', S(7.1)); const p = await g.post('/points', { type: 'public_point', nameAr: 'ن', communeId: 'babar', lat: 35.108, lng: 7.105 }); assert.equal(p.sectorId, s.id);
+    await C.planner.post('/assignments', { sectorId: s.id, teamId: F.clean.id, startDate: day(-3), schedule: { ...ALL, start: '20:00', end: '22:00' } });
+    await g.refused('SPLIT_LINE', 'POST', `/sectors/${s.id}/split`, { line: [[8, 35], [8.1, 35]], parts: [{ nameAr: 'a' }, { nameAr: 'b' }] });
+    const parts = await g.post(`/sectors/${s.id}/split`, { line: [[7.09, 35.105], [7.12, 35.105]], parts: [{ nameAr: 'أ' }, { nameAr: 'ب' }] });
+    assert.ok(Math.abs(parts[0].areaM2 + parts[1].areaM2 - s.areaM2) < 5); assert.equal((await list(g, 'sectors')).find((x) => x.id === s.id).status, 'SUPERSEDED');
+    assert.ok(parts.some((x) => x.id === sql(`SELECT sector_id FROM ops.collection_points WHERE id='${p.id}'`))); assert.equal((await list(g, 'assignments')).find((a) => a.sectorId === s.id).status, 'ENDED');
+    const m = await g.post('/sectors/merge', { sectorIds: parts.map((x) => x.id), part: { nameAr: 'مدمج' } }); assert.ok(Math.abs(m.areaM2 - s.areaM2) < 5); assert.equal(sql(`SELECT sector_id FROM ops.collection_points WHERE id='${p.id}'`), m.id);
+    const far = await g.post('/sectors', S(7.3)); await g.refused('MERGE_NOT_ADJACENT', 'POST', '/sectors/merge', { sectorIds: [m.id, far.id], part: { nameAr: 'x' } });
+  });
+  test('keeps the previous boundary and refuses a stale edit', async () => {
+    const g = C.gis; const s = await g.post('/sectors', S(7.4)); const b = { geometry: box(7.4, 35.1, 0.02), geometryVersion: 1 };
+    await g.refused('REASON_REQUIRED', 'PUT', `/sectors/${s.id}/boundary`, b); assert.equal((await g.put(`/sectors/${s.id}/boundary`, { ...b, reason: 'توسيع' })).geometryVersion, 2); await g.refused('STALE_GEOMETRY', 'PUT', `/sectors/${s.id}/boundary`, { ...b, geometry: box(7.4, 35.1, 0.03), reason: 'x' });
+    assert.equal((await list(g, 'sectorVersions')).filter((v) => v.sectorId === s.id).length, 1);
+  });
+  test('imports a commune boundary with its source and measures what is uncovered', async () => {
+    assert.equal((await C.gis.get('/communes/tamza/uncovered')).hasBoundary, false); await C.gis.refused('REQUIRED', 'PUT', '/communes/tamza/boundary', { geometry: box(6.9, 35.3) });
+    await C.gis.put('/communes/tamza/boundary', { geometry: box(6.9, 35.3, 0.02), source: 'fictitious', fileName: 't.geojson' }); await C.gis.post('/sectors', { nameAr: 'ت', communeId: 'tamza', geometry: box(6.9, 35.3), source: 'x' });
+    const u = await C.gis.get('/communes/tamza/uncovered'); assert.ok(u.areaM2 > 990000 && u.areaM2 < 1020000);
+  });
+  test('searches the map by bounding box', async () => { const r = await C.gis.get('/map/points?west=7.1&south=35.1&east=7.11&north=35.11'); assert.equal(r.items.length, 1); await C.gis.refused('LOCATION_INVALID', 'GET', '/map/points?west=8&south=35&east=7&north=36'); });
+});
+
+describe('assignments', () => {
+  test('prevents conflicts, reassigns and keeps history', async () => {
+    const p = C.planner; const other = await C.gis.post('/sectors', { nameAr: 'آخر', communeId: 'khenchela', geometry: box(7.2, 35.42), source: 'x' }); const b = { sectorId: F.sector.id, startDate: day(-10), schedule: ALL };
+    const a = await p.post('/assignments', { ...b, teamId: F.clean.id, vehicleId: F.truck.id }); await p.post('/assignments', { ...b, teamId: F.light.id });
+    await p.refused('ASSIGNMENT_CONFLICT', 'POST', '/assignments', { ...b, teamId: F.clean2.id }); await p.refused('VEHICLE_CONFLICT', 'POST', '/assignments', { ...b, sectorId: other.id, teamId: F.clean2.id, vehicleId: F.truck.id });
+    await p.refused('EMPLOYEE_CONFLICT', 'POST', '/assignments', { ...b, sectorId: other.id, teamId: F.clean2.id, employeeIds: [F.leader2.id, F.driver.id] }); await p.refused('TEMPORARY_END', 'POST', '/assignments', { ...b, teamId: F.clean2.id, kind: 'TEMPORARY' });
+    const n = await p.post(`/assignments/${a.id}/reassign`, { teamId: F.clean2.id, startDate: day(), schedule: ALL, reason: 'تدوير' }); const all = await list(p, 'assignments');
+    assert.deepEqual([all.find((x) => x.id === a.id).status, all.find((x) => x.id === a.id).endDate, n.status], ['ENDED', day(-1), 'ACTIVE']); await p.post(`/assignments/${n.id}/reassign`, { teamId: F.clean.id, startDate: day(), schedule: ALL, reason: 'رجوع' });
+  });
+  test('night shifts are compared with the next morning, across the week boundary', () => assert.equal(sql(`SELECT ops.shifts_clash('{6}','22:00','05:00','{0}','04:00','08:00'), ops.shifts_clash('{6}','22:00','05:00','{0}','05:00','08:00')`), 't|f'));
+});
+
+describe('collection tours without QR codes', () => {
+  let t; const crew = () => ({ vehicleId: F.truck.id, driverId: F.driver.id, teamId: F.clean.id, leaderId: F.leader.id, memberIds: [F.leader.id, F.driver.id, F.worker.id] });
+  const plan = (x = {}) => ({ date: day(), sectorId: F.sector.id, plannedDeparture: '06:00', ...x });
+  test('complete life cycle', async () => {
+    const pts = []; for (const lng of [7.142, 7.146]) pts.push(await C.planner.post('/points', { type: 'public_point', nameAr: 'ن', communeId: 'khenchela', lat: 35.425, lng }));
+    t = await C.planner.post('/tours', plan({ pointIds: pts.map((p) => p.id), destination: 'CET' })); assert.match(t.ref, /^TRN-\d{4}-\d{5}$/); await C.leader.refused('INVALID_TRANSITION', 'POST', `/tours/${t.id}/start`);
+    await C.planner.post(`/tours/${t.id}/assign`, crew()); assert.ok((await C.leader.get('/notifications')).some((n) => n.kind === 'tour_assigned')); await C.leader.post(`/tours/${t.id}/start`);
+    const stop = (extra) => ({ clientKey: randomUUID(), opType: 'collection', ...extra });
+    for (const p of pts) await C.leader.post(`/tours/${t.id}/stops`, stop({ targetType: 'point', targetId: p.id })); await C.leader.refused('POINT_ALREADY_RECORDED', 'POST', `/tours/${t.id}/stops`, stop({ targetType: 'point', targetId: pts[0].id, performedAt: new Date(Date.now() - 3600e3).toISOString() }));
+    const free = await C.leader.post(`/tours/${t.id}/stops`, stop({ location: { lat: 35.4255, lng: 7.1444, source: 'MOBILE_GPS', accuracyM: 12 } })); assert.equal(free.location.source, 'MOBILE_GPS'); assert.equal(free.sectorId, F.sector.id);
+    await C.leader.post(`/tours/${t.id}/complete`); await C.leader.refused('FORBIDDEN', 'POST', `/tours/${t.id}/verify`); await C.supervisor.refused('TOUR_NO_UNLOADING', 'POST', `/tours/${t.id}/verify`);
+    await C.leader.refused('WEIGHBRIDGE_DATA', 'POST', `/tours/${t.id}/waste`, { kind: 'WEIGHBRIDGE', quantity: 5, destination: 'CET' }); const w = await C.leader.post(`/tours/${t.id}/waste`, { kind: 'WEIGHBRIDGE', grossT: 14.52, tareT: 9.1, weighbridgeRef: 'BP-1', destination: 'CET' }); assert.equal(w.quantity, 5.42);
+    await C.leader.refused('WEIGHBRIDGE_DUPLICATE', 'POST', `/tours/${t.id}/waste`, { kind: 'WEIGHBRIDGE', grossT: 14, tareT: 9, weighbridgeRef: 'bp-1', destination: 'CET' }); await C.supervisor.post(`/tours/${t.id}/verify`); await C.planner.post(`/tours/${t.id}/close`);
+    const r = await C.planner.refused('ALREADY_CLOSED', 'POST', `/tours/${t.id}/close`); assert.equal(r.status, 409); assert.equal(r.body.params.ref, t.ref); assert.ok((await list(admin, 'interventions')).filter((i) => i.tourId === t.id).every((i) => i.status === 'VERIFIED'));
+  });
+  test('no approval by the person who did the work', async () => {
+    const x = await C.planner.post('/tours', plan()); await C.planner.post(`/tours/${x.id}/assign`, crew()); await C.supervisor.post(`/tours/${x.id}/start`); await C.supervisor.post(`/tours/${x.id}/stops`, { clientKey: randomUUID(), opType: 'collection' });
+    await C.supervisor.post(`/tours/${x.id}/waste`, { kind: 'ESTIMATED', quantity: 3, destination: 'CET' }); await C.supervisor.post(`/tours/${x.id}/complete`); await C.supervisor.refused('SELF_APPROVAL', 'POST', `/tours/${x.id}/verify`); await C.supervisor2.post(`/tours/${x.id}/return`, { reason: 'نقص' }); await C.leader.post(`/tours/${x.id}/complete`); await C.supervisor2.post(`/tours/${x.id}/verify`);
+  });
+  test('two simultaneous starts with one truck: one succeeds', async () => {
+    const ids = []; for (const d of ['07:00', '08:00']) { const x = await C.planner.post('/tours', plan({ plannedDeparture: d })); await C.planner.post(`/tours/${x.id}/assign`, crew()); ids.push(x.id); }
+    const r = await Promise.all(ids.map((i) => C.leader.call('POST', `/api/v1/tours/${i}/start`, {}))); assert.deepEqual(r.map((x) => x.status).sort(), [200, 409]); const i = ids[r.findIndex((x) => x.status === 200)];
+    const e = await C.leader.post(`/tours/${i}/incidents`, { type: 'breakdown', note: 'عطب', replacementVehicleId: F.truck2.id }); assert.equal(e.vehicleId, F.truck2.id); assert.equal(e.exceptions[0].fromVehicleId, F.truck.id); await C.planner.post(`/tours/${i}/cancel`, { reason: 'x' });
+  });
+  test('a retried request with the same key runs once, even in parallel', async () => {
+    const key = randomUUID(); const h = { 'idempotency-key': key }; const n = (await list(admin, 'tours')).length; const r = await Promise.all([1, 2, 3, 4].map(() => C.planner.post('/tours', plan(), h)));
+    assert.equal(new Set(r.map((x) => x.id)).size, 1); assert.equal((await list(admin, 'tours')).length, n + 1); await C.planner.refused('IDEMPOTENCY_MISMATCH', 'POST', '/tours', plan({ plannedDeparture: '09:00' }), h);
+  });
+});
+
+describe('containers, QR codes and evidence', () => {
+  const tpl = { type: 'wheeled_bin', capacityL: 1100, material: 'hdpe', communeId: 'khenchela' }; let k;
+  test('deployment steps cannot be skipped', async () => {
+    const p = C.planner; [k] = await p.post('/containers', { count: 1, ...tpl }); assert.equal(k.status, 'REGISTERED'); await p.refused('INVALID_TRANSITION', 'POST', '/containers/distribute', { targetIds: [k.id], date: day(), to: 'x' });
+    const [q] = await p.post('/qr-codes', { targetType: 'container', targetIds: [k.id] }); assert.equal(q.code, k.code); await p.refused('QR_EXISTS', 'POST', '/qr-codes', { targetType: 'container', targetIds: [k.id] }); await p.refused('LABEL_NOT_PRINTED', 'POST', '/containers/ready', { targetIds: [k.id] });
+    await p.post('/qr-codes/printed', { codes: [q.code] }); await p.post('/containers/ready', { targetIds: [k.id] }); await p.post('/containers/distribute', { targetIds: [k.id], date: day(), to: 'حي' }); await p.refused('LOCATION_REQUIRED', 'POST', `/containers/${k.id}/install`, { date: day() });
+    const i = await p.post(`/containers/${k.id}/install`, { lat: 35.425, lng: 7.145, locationSource: 'MOBILE_GPS', date: day() }); assert.equal(i.sectorId, F.sector.id); assert.equal((await p.post(`/containers/${k.id}/activate`)).status, 'ACTIVE');
+  });
+  test('scanned codes are checked against the central database', async () => { assert.equal((await C.worker.get(`/scan/${k.code.toLowerCase()}`)).target.id, k.id); await C.worker.refused('CODE_INVALID', 'GET', '/scan/hello'); await C.worker.refused('CODE_UNKNOWN', 'GET', '/scan/OU-NAD-KH-999999'); });
+  test('uploads are identified by content, and files are protected', async () => {
+    const w = C.worker; await w.refused('PHOTO_INVALID', 'POST', '/files?category=BEFORE', Buffer.from('<script>alert(1)</script>'), { 'content-type': 'image/jpeg' }); await w.refused('PHOTO_INVALID', 'POST', '/files?category=BEFORE', Buffer.from('%PDF-1.4')); await C.auditor.refused('FORBIDDEN', 'POST', '/files?category=BEFORE', jpg('x'));
+    await w.refused('PHOTO_INVALID', 'POST', '/files?category=BEFORE', Buffer.concat([jpg(''), Buffer.alloc(21 * 1024 * 1024)])); const id = await photo(w, 'abc'); const r = await w.raw('GET', `/api/v1/files/${id}`); assert.equal(r.headers.get('content-type'), 'image/jpeg'); assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(createHash('sha256').update(Buffer.from(await r.arrayBuffer())).digest('hex'), createHash('sha256').update(jpg('abc')).digest('hex')); assert.equal((await new Client().raw('GET', `/api/v1/files/${id}`)).status, 401);
+  });
+  test('evidence rules and safe retry of a submission', async () => {
+    const w = C.worker; const b = { activity: 'cleanliness', targetType: 'container', targetId: k.id, qrScanned: true }; const [p1, p2, copy] = [await photo(w, '1'), await photo(w, '2', 'AFTER'), await photo(w, '1', 'AFTER')];
+    await w.refused('PHOTO_REQUIRED', 'POST', '/interventions', { ...b, clientKey: randomUUID(), opType: 'container_repair' }); await w.refused('PHOTO_SAME', 'POST', '/interventions', { ...b, clientKey: randomUUID(), opType: 'collection', beforePhotoId: p1, afterPhotoId: copy });
+    await C.leader.refused('PHOTO_MISSING', 'POST', '/interventions', { ...b, clientKey: randomUUID(), opType: 'collection', beforePhotoId: p1, afterPhotoId: p2 }); const body = { ...b, clientKey: randomUUID(), opType: 'collection', beforePhotoId: p1, afterPhotoId: p2 }; const h = { 'idempotency-key': body.clientKey };
+    const x = await w.post('/interventions', body, h); assert.equal((await w.post('/interventions', body, h)).id, x.id); await w.refused('DUPLICATE_SUBMISSION', 'POST', '/interventions', body); await w.refused('DUPLICATE_SUBMISSION', 'POST', '/interventions', { ...b, clientKey: randomUUID(), opType: 'collection' });
+    assert.deepEqual([x.employeeId, x.teamId, x.beforePhotoId, x.status, x.qrScanned], [F.worker.id, F.clean.id, p1, 'SUBMITTED', true]); await C.supervisor.refused('REASON_REQUIRED', 'POST', `/interventions/${x.id}/verify`, { accept: false }); assert.equal((await C.supervisor.post(`/interventions/${x.id}/verify`, { accept: true })).verifiedBy, 'supervisor');
+  });
+});
+
+describe('work orders, lighting, green spaces and fleet', () => {
+  const flow = async (o, team, due = day(1)) => { await C.supervisor.post(`/orders/${o.id}/validate`, { accept: true }); await C.planner.post(`/orders/${o.id}/issue`, { priority: 'high', dueDate: due }); return C.planner.post(`/orders/${o.id}/assign`, { teamId: team.id }); };
+  test('lighting fault from report to verified repair', async () => {
+    const l = await C.planner.post('/lighting', { poleType: 'steel', lampTech: 'led', powerW: 80, communeId: 'khenchela', lat: 35.425, lng: 7.145 }); assert.deepEqual([l.condition, l.sectorId], ['UNVERIFIED', F.sector.id]); const rep = { activity: 'lighting', opType: 'lamp_replacement', targetType: 'lighting', targetId: l.id, title: 'مصباح', priority: 'high' };
+    const o = await C.worker.post('/orders', rep); const d = await C.worker.refused('DUPLICATE_OPEN_ORDER', 'POST', '/orders', rep); assert.equal(d.body.params.ref, o.ref); await flow(o, F.light); assert.equal((await list(admin, 'lighting'))[0].condition, 'FAULTY');
+    await C.worker.refused('NOT_ASSIGNED_TEAM', 'POST', `/orders/${o.id}/start`); const e = C.elec; await e.post(`/orders/${o.id}/start`); const [p1, p2] = [await photo(e, 'l1'), await photo(e, 'l2')]; await e.refused('PHOTO_REQUIRED', 'POST', `/orders/${o.id}/submit`, { clientKey: randomUUID() });
+    await e.post(`/orders/${o.id}/submit`, { clientKey: randomUUID(), beforePhotoId: p1, afterPhotoId: p2, partsUsed: 'LED', costDa: 4500 }); await C.supervisor.post(`/orders/${o.id}/verify`, { accept: false, reason: 'صورة غير واضحة' }); const [p3, p4] = [await photo(e, 'l3'), await photo(e, 'l4')]; await e.post(`/orders/${o.id}/submit`, { clientKey: randomUUID(), beforePhotoId: p3, afterPhotoId: p4, costDa: 5000 });
+    const v = await C.supervisor.post(`/orders/${o.id}/verify`, { accept: true }); assert.deepEqual([v.status, v.costDa], ['VERIFIED', 5000]); assert.equal((await list(admin, 'lighting'))[0].condition, 'OPERATIONAL'); await C.supervisor.post(`/orders/${o.id}/close`); await C.supervisor.refused('ALREADY_CLOSED', 'POST', `/orders/${o.id}/close`);
+  });
+  test('green space with boundary and an irrigation plan issued once', async () => {
+    const g = await C.planner.post('/green', { nameAr: 'حديقة', type: 'park', communeId: 'khenchela', sectorId: F.sector.id }); assert.ok((await C.planner.put(`/green/${g.id}/boundary`, { geometry: box(7.142, 35.422, 0.001, 0.001) })).areaM2 > 9000);
+    const p = await C.planner.post('/plans', { activity: 'green', opType: 'irrigation', targetType: 'green', targetId: g.id, everyDays: 3, nextDate: day(-4), priority: 'medium' }); assert.equal((await C.planner.post('/plans/issue-due')).issued, 1); assert.equal((await C.planner.post('/plans/issue-due')).issued, 0); assert.equal((await list(admin, 'plans')).find((x) => x.id === p.id).nextDate, day(2));
+  });
+  test('a vehicle under repair cannot be sent out', async () => {
+    const v = await C.planner.post('/vehicles', { registration: '555', type: 'tipper' }); const o = await C.mech.post('/orders', { activity: 'fleet', opType: 'servicing', targetType: 'vehicle', targetId: v.id, title: 'زيت', priority: 'medium' }); await flow(o, F.clean2); await C.mech.post(`/orders/${o.id}/start`); const t = await C.planner.post('/tours', { date: day(), sectorId: F.sector.id, plannedDeparture: '15:00' });
+    await C.planner.refused('VEHICLE_UNAVAILABLE', 'POST', `/tours/${t.id}/assign`, { vehicleId: v.id, driverId: F.driver2.id, teamId: F.clean2.id, leaderId: F.leader2.id, memberIds: [F.leader2.id] }); await C.mech.post(`/orders/${o.id}/submit`, { clientKey: randomUUID() }); await C.supervisor.post(`/orders/${o.id}/verify`, { accept: true }); assert.equal((await list(admin, 'vehicles')).find((x) => x.id === v.id).status, 'OPERATIONAL');
+  });
+  test('GPS never becomes connected without telemetry; typed positions are MANUAL', async () => {
+    const m = C.mech; await m.refused('GPS_DEVICE_REQUIRED', 'POST', `/vehicles/${F.truck2.id}/gps-status`, { status: 'CONNECTED' }); const d = await m.post('/gps-devices', { serial: 'SN-1' }); await m.post(`/gps-devices/${d.id}/install`, { vehicleId: F.truck2.id, date: day() }); await m.post(`/vehicles/${F.truck2.id}/gps-status`, { status: 'PENDING_CONNECTION' }); await m.refused('GPS_NO_TELEMETRY', 'POST', `/vehicles/${F.truck2.id}/gps-status`, { status: 'CONNECTED' });
+    assert.equal((await C.leader.post('/positions', { vehicleId: F.truck2.id, lat: 35.4, lng: 7.1 })).source, 'MANUAL');
+  });
+  test('fuel with a coherent odometer', async () => { const f = { vehicleId: F.truck.id, liters: 80 }; await C.mech.post('/fuel', { ...f, date: day(-2), odometerKm: 1000 }); await C.mech.refused('ODOMETER_ORDER', 'POST', '/fuel', { ...f, date: day(), odometerKm: 900 }); await C.mech.refused('INVALID_VALUE', 'POST', '/fuel', { ...f, liters: -1, date: day() }); });
+});
