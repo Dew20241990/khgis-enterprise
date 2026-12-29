@@ -7,6 +7,8 @@ import { epwgModule } from './epwg';
 import { gisModule } from './gis';
 import { reportsModule } from './reports';
 import { uiModule } from './ui';
+import { opsEnumsModule } from './opsEnums';
+import { opsErrorsModule } from './opsErrors';
 import type { Locale } from '../translations';
 
 /** Every feature module. Add new modules here; keys must be unique across all modules and the core dictionary. */
@@ -20,6 +22,8 @@ export const MODULES = {
   gis: gisModule,
   reports: reportsModule,
   ui: uiModule,
+  opsEnums: opsEnumsModule,
+  opsErrors: opsErrorsModule,
 } as const;
 
 export type ModuleKey = {

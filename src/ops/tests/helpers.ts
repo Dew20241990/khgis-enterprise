@@ -27,11 +27,11 @@ export const DAY = { days: [0, 1, 2, 3, 4, 5, 6], start: '06:00', end: '12:00' }
 
 export async function seed(b: Bench) {
   const emp = (nameAr: string, fn: string, username = '') => createRecord(b.db, 'employees', { nameAr, function: fn, username, status: 'ACTIVE' });
-  const [driver, driver2, collector, collector2, sup, elec, gard] = [await emp('سائق', 'driver'), await emp('سائق 2', 'driver'), await emp('عون', 'collector', 'agent'), await emp('عون 2', 'collector'), await emp('مشرف', 'supervisor', 'supervisor'), await emp('كهربائي', 'electrician', 'elec'), await emp('بستاني', 'gardener', 'gard')];
+  const [driver, driver2, collector, collector2, sup, elec, gard] = [await emp('driver', 'driver'), await emp('driver 2', 'driver'), await emp('collector', 'collector', 'agent'), await emp('collector 2', 'collector'), await emp('supervisor', 'supervisor', 'supervisor'), await emp('electrician', 'electrician', 'elec'), await emp('gardener', 'gardener', 'gard')];
   const team = (nameAr: string, activity: string, ids: string[]) => createRecord(b.db, 'teams', { nameAr, activity, memberIds: ids, leaderId: ids[0], status: 'ACTIVE' });
-  const [clean, clean2, light, green] = [await team('نظافة 1', 'cleanliness', [collector.id, driver.id]), await team('نظافة 2', 'cleanliness', [collector2.id, driver2.id]), await team('إنارة', 'lighting', [elec.id]), await team('خضراء', 'green', [gard.id])];
+  const [clean, clean2, light, green] = [await team('clean 1', 'cleanliness', [collector.id, driver.id]), await team('clean 2', 'cleanliness', [collector2.id, driver2.id]), await team('light', 'lighting', [elec.id]), await team('green', 'green', [gard.id])];
   const truck = await createRecord(b.db, 'vehicles', { registration: '00001-100-40', type: 'compactor', status: 'OPERATIONAL' });
   const truck2 = await createRecord(b.db, 'vehicles', { registration: '00002-100-40', type: 'tipper', status: 'OPERATIONAL' });
-  const sector = await createSector(b.db, { nameAr: 'قطاع أ', communeId: 'khenchela', geometry: box(7.14, 35.42), source: 'test' });
+  const sector = await createSector(b.db, { nameAr: 'sector A', communeId: 'khenchela', geometry: box(7.14, 35.42), source: 'test' });
   return { driver, driver2, collector, collector2, sup, elec, gard, clean, clean2, light, green, truck, truck2, sector };
 }
