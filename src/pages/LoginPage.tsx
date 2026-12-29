@@ -1,11 +1,12 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
-import { AlertCircle, ArrowRight, Eye, EyeOff, KeyRound, Layers, Leaf, Lock, Moon, Sun, Truck, User, ClipboardCheck, FlaskConical } from 'lucide-react';
+import { AlertCircle, ArrowRight, Eye, EyeOff, KeyRound, Layers, Lock, Moon, Sun, Truck, User, ClipboardCheck, FlaskConical } from 'lucide-react';
 import { useApp } from '@/store/appStore';
 import { DEMO_MODE, MOCK_USERS, type MockUser } from '@/lib/auth';
 import { directionFor } from '@/lib/documentSettings';
 import type { Locale } from '@/i18n/translations';
+import { BrandLogo } from '@/components/shell/BrandLogo';
 import { cn } from '@/lib/cn';
 
 const LANGS: { code: Locale; label: string; short: string }[] = [
@@ -19,6 +20,9 @@ const FEATURES = [
   { icon: ClipboardCheck, key: 'loginFeatOps' },
   { icon: Truck, key: 'loginFeatFleet' },
 ] as const;
+
+/** Accounts that already have screens to open; the institutional roles appear once their modules are connected to the server. */
+const DEMO_ACCOUNTS = MOCK_USERS.filter((u) => u.permissions.length > 1);
 
 /** Decorative contour lines; purely visual, hidden from assistive technology. */
 function Contours() {
@@ -43,6 +47,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const isLarge = typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1024px)').matches;
   const isRtl = directionFor(locale) === 'rtl';
 
   useEffect(() => {
@@ -81,9 +86,7 @@ export function LoginPage() {
         <div className="absolute -bottom-32 -end-24 h-96 w-96 rounded-full bg-success-500/20 blur-3xl" aria-hidden="true" />
         <div className="relative z-10 flex h-full flex-col justify-between gap-10 p-6 sm:p-10 xl:p-14">
           <motion.div {...fade(0)} className="flex items-center gap-3">
-            <div className="grid h-12 w-12 place-items-center rounded-2xl bg-white/12 ring-1 ring-white/25 backdrop-blur">
-              <Leaf className="h-6 w-6 text-success-300" aria-hidden="true" />
-            </div>
+            <BrandLogo size={isLarge ? 128 : 72} />
             <div className="leading-tight">
               <p id="brand-title" className="text-xl font-bold tracking-tight">{t('loginEnterpriseName')}</p>
               <p className="text-xs text-brand-100/80">{t('loginGovLabel')}</p>
@@ -185,7 +188,7 @@ export function LoginPage() {
                   {t('demoAccounts')} · {t('loginDemoPassword')}: <code className="rounded bg-ink-100 dark:bg-ink-800 px-1.5 py-0.5 font-mono">admin</code>
                 </h3>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {MOCK_USERS.map((u) => (
+                  {DEMO_ACCOUNTS.map((u) => (
                     <button key={u.username} type="button" onClick={() => fillDemo(u)}
                       className="flex items-center gap-2.5 rounded-xl border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900 px-3 py-2.5 text-start transition hover:border-brand-400 hover:bg-brand-50/60 dark:hover:bg-brand-600/10">
                       <span className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-gradient-to-br text-xs font-bold text-white', u.avatarColor)}>{u.initials}</span>

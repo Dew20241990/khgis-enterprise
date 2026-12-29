@@ -3,6 +3,7 @@ import { Sidebar } from './Sidebar';
 import { TopBar } from './TopBar';
 import { MobileNav } from './MobileNav';
 import { CommandPalette } from './CommandPalette';
+import { DemoDataBanner } from './DataEnvironment';
 import { ToastContainer } from '@/components/ui/Toast';
 import { useApp } from '@/store/appStore';
 import { useAutoSidebar } from '@/lib/useAutoSidebar';
@@ -19,6 +20,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         <div className="flex-1 min-w-0 flex flex-col min-h-screen">
           <TopBar onMenuClick={() => setMobileOpen(true)} />
           <main className="flex-1 p-4 lg:p-6 max-w-[1600px] w-full mx-auto animate-fade-in">
+            <DemoDataBanner />
             {children}
           </main>
           <footer className="px-6 py-4 text-center text-xs text-ink-400 dark:text-ink-500 border-t border-ink-200/60 dark:border-ink-800/60">

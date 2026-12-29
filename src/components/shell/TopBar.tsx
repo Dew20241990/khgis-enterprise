@@ -2,6 +2,7 @@ import type { TranslationKey } from '@/i18n/translations';
 import { NavLink, useLocation } from 'react-router-dom';
 import { Menu, Search, Sparkles, ChevronLeft } from 'lucide-react';
 import { useApp } from '@/store/appStore';
+import { EnvironmentBadge } from './DataEnvironment';
 import { NotificationCenter } from './NotificationCenter';
 import { UserMenu } from './UserMenu';
 import { cn } from '@/lib/cn';
@@ -46,6 +47,8 @@ export function TopBar({ onMenuClick }: { onMenuClick?: () => void }) {
       </nav>
 
       <div className="flex-1" />
+
+      <EnvironmentBadge />
 
       <button
         onClick={() => setCommandOpen(true)}

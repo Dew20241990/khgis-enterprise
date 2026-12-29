@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ShieldCheck, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+import { BrandLogo } from '@/components/shell/BrandLogo';
 import { AppLayout } from '@/components/shell/AppLayout';
 import { LoginPage } from '@/pages/LoginPage';
 import { DashboardPage } from '@/pages/DashboardPage';
@@ -58,9 +59,7 @@ function GisLoadingScreen() {
   const { t } = useApp();
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-ink-50 dark:bg-ink-950 gap-4">
-      <div className="w-16 h-16 rounded-2xl bg-brand-500 flex items-center justify-center shadow-gov animate-pulse-soft">
-        <ShieldCheck className="w-8 h-8 text-white" />
-      </div>
+      <BrandLogo size={112} />
       <div className="text-center">
         <p className="text-sm font-semibold text-ink-800 dark:text-ink-100">{t('appName')}</p>
         <p className="text-xs text-brand-600 dark:text-brand-400 mt-1">{t('appSubtitle')}</p>

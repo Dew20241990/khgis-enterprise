@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { LayoutDashboard, Map, Building2, Home, AlertTriangle, Trash2, Store, ClipboardCheck, Sparkles, Wrench, Truck, UserSquare2, Navigation, Factory, Briefcase, MessageSquareWarning, FileBarChart, BarChart3, PieChart, FolderArchive, Users, Shield, KeyRound, ScrollText, Settings, ChevronLeft, ShieldCheck, Crown, Recycle, Leaf, Layers } from 'lucide-react';
+import { LayoutDashboard, Map, Building2, Home, AlertTriangle, Trash2, Store, ClipboardCheck, Sparkles, Wrench, Truck, UserSquare2, Navigation, Factory, Briefcase, MessageSquareWarning, FileBarChart, BarChart3, PieChart, FolderArchive, Users, Shield, KeyRound, ScrollText, Settings, ChevronLeft, Crown, Recycle, Leaf, Layers } from 'lucide-react';
+import { BrandLogo } from './BrandLogo';
 import { useApp } from '@/store/appStore';
 import { cn } from '@/lib/cn';
 import type { Permission } from '@/lib/auth';
@@ -111,9 +112,7 @@ export function Sidebar() {
     >
       {/* Brand header */}
       <div className="flex items-center gap-3 h-16 px-4 border-b border-ink-200 dark:border-ink-800 shrink-0">
-        <div className="w-10 h-10 rounded-xl bg-brand-500 flex items-center justify-center shrink-0 shadow-gov">
-          <ShieldCheck className="w-5 h-5 text-white" />
-        </div>
+        <BrandLogo size={44} />
         <AnimatePresence>
           {!sidebarCollapsed && (
             <motion.div initial={{ opacity: 0, x: slide }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: slide }} className="min-w-0">

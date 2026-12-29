@@ -27,7 +27,7 @@ const statusConfig: Record<EnvStatus, { ar: string; fr: string; en: string; colo
 
 // ─── SECTION 1: Executive Header ───────────────────────────────────────────────
 function ExecutiveHeader({ envStatus }: { envStatus: EnvStatus }) {
-  const { locale, user } = useApp();
+  const { locale, user, t } = useApp();
   const [now, setNow] = useState(new Date());
 
   useEffect(() => {
@@ -59,7 +59,7 @@ function ExecutiveHeader({ envStatus }: { envStatus: EnvStatus }) {
           </div>
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="chip bg-white/15 text-white backdrop-blur-sm text-[10px]">KhGIS Enterprise</span>
+              <span className="chip bg-white/15 text-white backdrop-blur-sm text-[10px]">{t('appShort')}</span>
               <span className="chip bg-white/15 text-white backdrop-blur-sm text-[10px]">
                 {locale === 'ar' ? 'ولاية خنشلة' : locale === 'fr' ? 'Wilaya de Khenchela' : 'Khenchela Province'}
               </span>

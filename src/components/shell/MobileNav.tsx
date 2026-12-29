@@ -7,8 +7,9 @@ import {
   ClipboardCheck, Sparkles, Wrench, Truck, UserSquare2, Navigation,
   Factory, Briefcase, MessageSquareWarning, FileBarChart, BarChart3,
   PieChart, FolderArchive, Users, Shield, KeyRound, ScrollText,
-  Settings, X, ShieldCheck,
+  Settings, X,
 } from 'lucide-react';
+import { BrandLogo } from './BrandLogo';
 import { useApp } from '@/store/appStore';
 import { cn } from '@/lib/cn';
 import type { Permission } from '@/lib/auth';
@@ -57,7 +58,7 @@ export function MobileNav({ open, onClose }: { open: boolean; onClose: () => voi
           >
             <div className="flex items-center justify-between h-16 px-4 border-b border-ink-200 dark:border-ink-800">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-brand-500 flex items-center justify-center shadow-gov"><ShieldCheck className="w-4 h-4 text-white" /></div>
+                <BrandLogo size={40} />
                 <div className="min-w-0">
                   <p className="text-sm font-bold text-ink-900 dark:text-white truncate">{t('appShort')}</p>
                   <p className="text-[11px] text-brand-600 dark:text-brand-400 truncate">{t('appSubtitle')}</p>
