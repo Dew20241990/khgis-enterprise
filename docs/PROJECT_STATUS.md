@@ -4,7 +4,7 @@
 
 | Item | Evidence |
 |---|---|
-| Central database: schema, reference data, migration runner | `backend/database/tests/run.sh`: 51 checks passed on PostgreSQL 16 / PostGIS 3.4.2, including concurrent access and backup/restore |
+| Central database: schema, reference data, migration runner | `backend/database/tests/run.sh`: 52 checks passed on PostgreSQL 16 / PostGIS 3.4.2, including concurrent access and backup/restore |
 | Rules of sectors, assignments, tours, containers/QR, evidence, lighting, green spaces, fleet, GPS (TypeScript, `src/ops`) | 47 automated tests. **Not connected to any screen yet** |
 | Official branding, demo-data banner and badge | 4 language/size combinations × 6 pages in Chrome: correct direction, no overflow, no page error |
 
