@@ -1,0 +1,19 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'dz.oures.tracking'
+    compileSdk 35
+    defaultConfig { applicationId 'dz.oures.tracking'; minSdk 26; targetSdk 35; versionCode 1; versionName '1.0.0' }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+    // The key of the institution stays outside the repository: ~/.gradle/gradle.properties or environment variables.
+    signingConfigs { release { if (System.getenv('OURES_KEYSTORE')) { storeFile file(System.getenv('OURES_KEYSTORE')); storePassword System.getenv('OURES_KEYSTORE_PASSWORD'); keyAlias System.getenv('OURES_KEY_ALIAS'); keyPassword System.getenv('OURES_KEYSTORE_PASSWORD') } } }
+    buildTypes { release { minifyEnabled false; signingConfig System.getenv('OURES_KEYSTORE') ? signingConfigs.release : null } }
+    // The tests talk to a local server and use Java 11 syntax; they do not ship.
+    testOptions { unitTests.returnDefaultValues = true }
+}
+dependencies {
+    // No library in the application itself.
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.xerial:sqlite-jdbc:3.47.1.0'
+    testImplementation 'org.json:json:20240303'
+}
