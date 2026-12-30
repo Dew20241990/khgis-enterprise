@@ -44,7 +44,7 @@ export function Form({ fields, initial, onSubmit, submitLabel, onCancel }: { fie
     .filter((r) => !(r as { archivedAt?: string }).archivedAt || v[f.key] === r.id).filter((r) => !f.only || f.only(r as never, v) || v[f.key] === r.id).map((r) => ({ value: r.id, label: [r.code, r.registration ?? l.name(r)].filter(Boolean).join(' · ') }));
 
   const control = (f: Field) => {
-    const id = `${uid}-${f.key}`; const bad = tried && missing(f); const common = { id, 'aria-invalid': bad || undefined, className: cn(input, bad && 'border-danger-500') };
+    const id = `${uid}-${f.key}`; const bad = tried && missing(f); const common = { id, 'aria-invalid': bad || undefined, 'aria-describedby': bad ? `${id}-e` : undefined, className: cn(input, bad && 'border-danger-500') };
     const str = (v[f.key] as string | null | undefined) ?? '';
     const select = (items: { value: string; label: string }[]) => <select {...common} value={str} onChange={(e) => set({ [f.key]: e.target.value || null })}><option value="">{l.t('c.choose')}</option>{items.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>;
     switch (f.kind) {
@@ -81,6 +81,7 @@ export function Form({ fields, initial, onSubmit, submitLabel, onCancel }: { fie
           <div key={f.key} className={cn(['textarea', 'refs', 'days', 'location'].includes(f.kind) && 'sm:col-span-2')}>
             {f.kind !== 'check' && <label htmlFor={`${uid}-${f.key}`} className="mb-1.5 block text-sm font-medium text-ink-700 dark:text-ink-200">{l.t((f.label ?? `of.${f.key}`) as TranslationKey)}{f.required && <span className="text-danger-600" aria-hidden="true"> *</span>}</label>}
             {control(f)}
+            {tried && missing(f) && <p id={`${uid}-${f.key}-e`} className="mt-1 text-xs font-medium text-danger-700 dark:text-danger-300">{l.t('c.requiredField')}</p>}
           </div>
         ))}
       </div>

@@ -91,7 +91,7 @@ await step('map: lighting pole added, then moved; its earlier position is kept',
   await panel().getByRole('button', { name: 'Move' }).click(); await p.waitForTimeout(400); await pull(p.locator('.leaflet-marker-icon:has(.sketch-pin)'), 60, 40); await press(/^Continue/); await reason('checked in the street'); await p.waitForTimeout(500);
   const after = await all(); expect(after.lat < before.lat && after.lng > before.lng, 'not moved'); await panel().getByText('Earlier positions').waitFor(); await panel().getByText('checked in the street').waitFor();
 });
-await step('map: garden, black spot, collection point, centre, asset and commune boundary', async () => {
+await step('map: garden, black spot, collection point, asset and commune boundary', async () => {
   await drawn('green', [[0.55, 0.35], [0.62, 0.35], [0.62, 0.42]], { 'Arabic name': 'Garden Test', Type: 'Garden' }, 'Garden Test'); await drawn('spots', [[0.58, 0.48]], { 'Arabic name': 'Spot Test' }, 'Spot Test'); await drawn('points', [[0.6, 0.5]], { 'Arabic name': 'Stop Test' }, 'Stop Test'); await drawn('assets', [[0.65, 0.4]], { 'Arabic name': 'Depot Test', Type: 'Depot' }, 'Depot Test');
   await drawn('boundaries', [[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]], { Commune: 'Khenchela', Source: 'test drawing' }, 'Khenchela'); expect((await rec('green', 'Garden Test')).areaM2 > 0 && (await rec('points', 'Spot Test')).spotState && (await call('GET', '/resources/communeBoundaries')).body.length === 1, 'missing');
 });
@@ -181,12 +181,44 @@ await step('map: a container already in the street is recorded, then moved', asy
   p = gis; await go('map'); await p.waitForTimeout(500); await press(/^Edit map/); await drawn('containers', [[0.45, 0.45]], { Type: 'Wheeled', Capacity: '1100', Material: 'HDPE' }, 'OU-NAD-KH-'); const code = await panel().locator('h2').innerText(); const get = () => rec('containers', code); const before = await get(); expect(before.status === 'ACTIVE' && !before.installedOn && before.surveyedOn, 'state');
   await panel().getByRole('button', { name: 'Move' }).click(); await p.waitForTimeout(400); await pull(p.locator('.leaflet-marker-icon:has(.sketch-pin)'), 50, -30); await press(/^Continue/); await reason('moved with the bin'); await p.waitForTimeout(400); const after = await get(); expect(after.lat > before.lat && after.lng > before.lng, 'not moved'); await p.screenshot({ path: `${SHOTS}/map-final.png` }); p = office;
 });
-await step('every screen in Arabic, French and English, desktop and phone', async () => {
-  const pages = ['', 'map', 'alerts', 'field', 'tours', `tours/${tour}`, 'waste', 'points', 'containers', 'lighting', 'green', 'orders', 'evidence', 'sectors', 'assignments', 'communes', 'people', 'fleet', 'equipment', 'fuel', 'performance', 'reports', 'users', 'map-settings', 'journal'];
-  for (const size of [[1440, 900], [390, 844]]) for (const l of ['ar', 'fr', 'en']) {
+await step('Arabic fonts come from this server, in four weights, with joined letters', async () => {
+  await lang(p, 'ar'); await go('map'); const hosts = new Set(); p.on('request', (r) => { if (r.resourceType() === 'font' || r.resourceType() === 'stylesheet') hosts.add(new URL(r.url()).host); });
+  const r = await p.evaluate(async () => {
+    const out = {}; for (const w of [400, 500, 600, 700]) out[w] = (await document.fonts.load(`${w} 16px "IBM Plex Sans Arabic"`, '\u0646\u0638\u0627\u0641\u0629')).length + (await document.fonts.load(`${w} 16px Inter`, 'Propret\u00e9 12')).length;
+    const wide = (t, font) => { const c = document.createElement('canvas').getContext('2d'); c.font = `400 40px ${font}`; return c.measureText(t).width; }; const w = '\u0646\u0638\u0627\u0641\u0629'; const f = '"IBM Plex Sans Arabic"';
+    return { out, joined: wide(w, f) < wide([...w].join('\u200c'), f) - 5, plex: Math.abs(wide(w, f) - wide(w, 'monospace')) > 1, spacing: getComputedStyle(document.querySelector('main h1')).letterSpacing, family: getComputedStyle(document.body).fontFamily };
+  });
+  expect(Object.values(r.out).every((x) => x >= 2) && r.joined && r.plex && ['normal', '0px'].includes(r.spacing) && r.family.includes('IBM Plex Sans Arabic'), JSON.stringify(r)); const own = new URL(U).host; expect([...hosts].every((h) => h === own), `fonts from ${[...hosts]}`);
+});
+await step('long and mixed Arabic, French and Latin values are recorded for the layout check', async () => {
+  await lang(p, 'en'); await add('points', { 'Arabic name': '\u0646\u0642\u0637\u0629 \u062c\u0645\u0639 \u062d\u064a 1200 \u0645\u0633\u0643\u0646 (Cit\u00e9 ADL) \u2013 \u0637\u0631\u064a\u0642 \u0628\u0627\u062a\u0646\u0629 RN 88', 'French name': 'Point de collecte Cit\u00e9 1200 logements, route de Batna', Type: 'Public collection', Commune: 'Khenchela', Latitude: '35.4361', Longitude: '7.1461' });
+});
+await step('language is changed without losing the page or the session', async () => { await go('waste'); for (const l of ['ar', 'fr', 'en']) { await lang(p, l); expect(p.url().endsWith('/waste'), 'page lost'); } await p.reload(); await p.waitForSelector('main h1'); expect(!(await p.locator('form input[type=password]').count()), 'session lost'); });
+await step('dialogs and menus work with the keyboard alone', async () => {
+  await go('points'); const opener = p.locator('main').getByRole('button', { name: /^Add/ }).first(); await opener.focus(); await p.keyboard.press('Enter'); await dlg().waitFor(); for (let i = 0; i < 40; i += 1) { await p.keyboard.press('Tab'); if (!(await p.evaluate(() => !!document.activeElement.closest('[role=dialog]')))) throw new Error('focus left the dialog'); }
+  await p.keyboard.press('Escape'); await closed(); expect(await opener.evaluate((e) => e === document.activeElement), 'focus not returned'); await p.getByRole('button', { name: 'Collapse menu' }).click(); expect((await p.locator('aside').first().boundingBox()).width < 90, 'menu not collapsed'); await p.getByRole('button', { name: 'Expand menu' }).click();
+});
+await step('every screen in Arabic, French and English, on desktop, tablet and phone: nothing cut, nothing outside the page', async () => {
+  const pages = ['', 'map', 'alerts', 'field', 'tours', `tours/${tour}`, 'waste', 'points', 'containers', 'lighting', 'green', 'orders', 'evidence', 'sectors', 'assignments', 'communes', 'people', 'fleet', 'equipment', 'fuel', 'performance', 'reports', 'users', 'map-settings', 'journal'].slice(0, Number(process.env.PAGES ?? 99)); const bad = []; const axe = process.env.AXE && (await import('node:fs')).readFileSync(process.env.AXE, 'utf8');
+  for (const size of [[1440, 900], [820, 1180], [390, 844]]) for (const l of ['ar', 'fr', 'en']) {
     await p.setViewportSize({ width: size[0], height: size[1] }); await lang(p, l);
-    for (const x of pages) { await go(x); const s = await p.evaluate(() => ({ dir: document.documentElement.dir, over: document.documentElement.scrollWidth - innerWidth, h1: !!document.querySelector('main h1')?.innerText, raw: document.body.innerText.match(/\b(?:oe|of|oerr|c|n|d|r|t|o|e|s|a|v|f|k|m|g|u|j|rep|conn|notice)\.[a-zA-Z_]+/)?.[0] })); if (s.dir !== (l === 'ar' ? 'rtl' : 'ltr') || s.over > 0 || !s.h1 || s.raw) throw new Error(`${l} ${size[0]} /${x} ${JSON.stringify(s)}`); }
+    for (const x of pages) {
+      await go(x); const s = await p.evaluate(() => {
+        const cut = [...document.querySelectorAll('body *')].filter((e) => { if (e.closest('.leaflet-container, svg, .sr-only, select') || !e.clientWidth || !e.innerText?.trim()) return false; const c = getComputedStyle(e); if (c.textOverflow === 'ellipsis') return false; const button = e.matches('button, a, label, th, h1, h2, p, dd, dt, .chip'); return ((button || c.overflowX === 'hidden') && e.scrollWidth > e.clientWidth + 2) || (c.overflowY === 'hidden' && e.scrollHeight > e.clientHeight + 3); }).map((e) => `${e.tagName} ${e.innerText.slice(0, 40)}`);
+        return { dir: document.documentElement.dir, over: document.documentElement.scrollWidth - innerWidth, h1: !!document.querySelector('main h1')?.innerText, raw: document.body.innerText.match(/\b(?:oe|of|oerr|c|n|d|r|t|o|e|s|a|v|f|k|m|g|u|j|i|ms|rep|conn|notice)\.[a-zA-Z_]{2,}/)?.[0], cut: cut.slice(0, 3) };
+      });
+      if (s.dir !== (l === 'ar' ? 'rtl' : 'ltr') || s.over > 0 || !s.h1 || s.raw || s.cut.length) bad.push(`${l} ${size[0]} /${x} ${JSON.stringify(s)}`);
+      if (process.env.SWEEP && (l === 'ar' || (l === 'fr' && size[0] === 1440))) await p.screenshot({ path: `${SHOTS}/s-${l}-${size[0]}-${x.split('/')[0] || 'home'}${x.includes('/') ? '-one' : ''}.png` });
+      if (axe && l === 'ar' && size[0] !== 820) { await p.evaluate(axe); const v = await p.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] })).violations.map((y) => `${y.id} x${y.nodes.length}: ${y.nodes[0].html.slice(0, 160)} ${(y.nodes[0].any[0]?.message ?? '').slice(0, 120)}`)); if (v.length) bad.push(`axe ${size[0]} /${x}\n   ${v.join('\n   ')}`); }
+    }
   }
+  if (bad.length) console.log(bad.join('\n'));
+  if (process.env.SWEEP) {
+    await p.setViewportSize({ width: 1440, height: 900 }); await lang(p, 'ar'); const shot = (x) => p.waitForTimeout(500).then(() => p.screenshot({ path: `${SHOTS}/x-${x}.png` })); await go('map'); await p.locator('main button', { hasText: '\u062a\u062d\u0631\u064a\u0631 \u0627\u0644\u062e\u0631\u064a\u0637\u0629' }).click(); await p.locator('main input').first().fill('Hay'); await p.locator('main li button').first().click(); await shot('edit'); await p.setViewportSize({ width: 390, height: 844 }); await shot('edit-phone');
+    await p.locator('header button').first().click(); await shot('drawer'); await p.keyboard.press('Escape'); await p.setViewportSize({ width: 1440, height: 900 }); await go('points'); await p.locator('main button.btn-primary').first().click(); await dlg().locator('button[type=submit]').click(); await shot('form'); await p.keyboard.press('Escape'); await closed();
+    await go('waste'); await p.locator('html').evaluate((e) => e.classList.add('dark')); await shot('dark'); await p.locator('html').evaluate((e) => e.classList.remove('dark')); await p.getByRole('button', { name: '\u0637\u064a \u0627\u0644\u0642\u0627\u0626\u0645\u0629' }).click(); await shot('narrow'); const q = await open(); await q.goto(U); await q.waitForSelector('form'); await lang(q, 'ar'); await q.waitForTimeout(500); await q.screenshot({ path: `${SHOTS}/x-login.png` }); await q.setViewportSize({ width: 390, height: 844 }); await q.screenshot({ path: `${SHOTS}/x-login-phone.png` }); await q.context().close(); await p.locator('aside button').last().click();
+  }
+  if (bad.length) throw new Error(`${bad.length} screens to correct`);
 });
 p = await open();
 await step('the demonstration never calls the institutional API and leads back', async () => {

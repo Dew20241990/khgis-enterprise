@@ -18,7 +18,7 @@ function usePeriod() {
   return { today, period: { from, to: today }, picker: <Tabs value={range} onChange={setRange} items={(['today', 'week', 'month', 'year'] as const).map((id) => ({ id, label: l.t(`range.${id}`) }))} /> };
 }
 function Section({ title, color, to, children }: { title: string; color: string; to: string; children: ReactNode }) {
-  return <section className="card overflow-hidden"><h2 className="flex items-center justify-between gap-3 border-b border-ink-100 px-4 py-3 text-sm font-semibold dark:border-ink-800"><Link to={to} className="flex items-center gap-2.5 hover:underline"><span className="h-3 w-3 rounded-full" style={{ background: color }} aria-hidden="true" />{title}</Link></h2><div className="grid grid-cols-2 divide-ink-100 dark:divide-ink-800 sm:grid-cols-3 xl:grid-cols-4">{children}</div></section>;
+  return <section className="card overflow-hidden"><h2 className="flex items-center justify-between gap-3 border-b border-ink-100 px-4 py-3 text-sm font-semibold dark:border-ink-800"><Link to={to} className="flex items-center gap-2.5 hover:underline"><span className="h-3 w-3 rounded-full" style={{ background: color }} aria-hidden="true" />{title}</Link></h2><div className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]">{children}</div></section>;
 }
 export default function Dashboard() {
   const l = useL(); const s = useData(); const { today, period, picker } = usePeriod(); const n = l.num;

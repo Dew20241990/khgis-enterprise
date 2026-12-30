@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
+@import './fonts.css';
 @import 'leaflet/dist/leaflet.css';
 
 @tailwind base;
@@ -7,7 +7,17 @@
 
 :root {
   color-scheme: light;
+  /* Type scale: size and line height. Used through text-2xs … text-3xl (tailwind.config.js). */
+  --text-2xs: 0.6875rem; --lead-2xs: 1rem; --text-xs: 0.75rem; --lead-xs: 1.125rem; --text-sm: 0.875rem; --lead-sm: 1.375rem; --text-base: 1rem; --lead-base: 1.625rem;
+  --text-lg: 1.125rem; --lead-lg: 1.75rem; --text-xl: 1.25rem; --lead-xl: 1.875rem; --text-2xl: 1.5rem; --lead-2xl: 2.125rem; --text-3xl: 1.875rem; --lead-3xl: 2.5rem;
 }
+/* Arabic letters are smaller than Latin ones at the same size and need room for marks above and below. */
+html[lang='ar'] {
+  --text-2xs: 0.75rem; --lead-2xs: 1.125rem; --text-xs: 0.8125rem; --lead-xs: 1.3125rem; --text-sm: 0.9375rem; --lead-sm: 1.5625rem; --text-base: 1.0625rem; --lead-base: 1.8125rem;
+  --text-lg: 1.1875rem; --lead-lg: 1.9375rem; --text-xl: 1.375rem; --lead-xl: 2.125rem; --text-2xl: 1.625rem; --lead-2xl: 2.4375rem; --text-3xl: 2rem; --lead-3xl: 2.875rem;
+}
+/* Any letter spacing pulls joined Arabic letters apart. */
+html[lang='ar'] *, [lang='ar'] { letter-spacing: 0 !important; }
 html.dark {
   color-scheme: dark;
 }
@@ -17,7 +27,7 @@ html, body, #root {
 }
 body {
   margin: 0;
-  font-family: 'Inter', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  font-family: 'Inter', 'IBM Plex Sans Arabic', 'Noto Sans Arabic', 'Segoe UI', Tahoma, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   background: #F8FAFC;
@@ -27,8 +37,12 @@ html.dark body {
   background: #0F172A;
 }
 
-html[dir='rtl'] body {
-  font-family: 'IBM Plex Sans Arabic', 'Inter', sans-serif;
+/* Fields and tables mix codes, names and figures: each value takes its own direction inside the page's. */
+:focus-visible { outline: 2px solid #0A5A9C; outline-offset: 2px; }
+html.dark :focus-visible { outline-color: #75B1DB; }
+:where(html.dark) .text-ink-500 { color: #94A3B8; }
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 
 /* Premium scrollbar */
@@ -36,6 +50,8 @@ html[dir='rtl'] body {
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: rgba(100,116,139,0.25); border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(15,76,129,0.4); background-clip: content-box; }
+
+.sidebar-scroll::-webkit-scrollbar-thumb { background-color: rgb(255 255 255 / 0.25); }
 
 @layer components {
   .glass {
@@ -45,7 +61,7 @@ html[dir='rtl'] body {
     @apply bg-white/85 dark:bg-ink-900/85 backdrop-blur-2xl border border-ink-200/70 dark:border-ink-800/70;
   }
   .card {
-    @apply bg-white dark:bg-ink-900 border border-ink-200 dark:border-ink-800 rounded-xl2 shadow-card;
+    @apply bg-white dark:bg-ink-900 border border-ink-200 dark:border-ink-800 rounded-xl shadow-card;
   }
   .card-hover {
     @apply transition-all duration-200 hover:shadow-lifted hover:-translate-y-0.5;
@@ -56,11 +72,24 @@ html[dir='rtl'] body {
   .nav-item-active {
     @apply bg-brand-50 dark:bg-brand-600/15 text-brand-700 dark:text-brand-300 hover:bg-brand-50 dark:hover:bg-brand-600/20 hover:text-brand-700 dark:hover:text-brand-300;
   }
-  .input {
-    @apply w-full rounded-xl border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-900 px-3.5 py-2.5 text-sm text-ink-900 dark:text-ink-100 placeholder-ink-400 dark:placeholder-ink-500 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition;
+  .side-link {
+    @apply flex min-h-[2.75rem] items-center gap-3 rounded-lg border-s-[3px] border-transparent px-3 py-1.5 text-sm font-medium text-success-50 transition-colors hover:bg-white/10;
   }
+  .side-link-active {
+    @apply border-success-300 bg-white/10 font-semibold text-white;
+  }
+  .side-link:focus-visible { outline-color: #97d36f; outline-offset: -2px; }
+  .input {
+    @apply w-full rounded-lg border border-field dark:border-ink-500 bg-white dark:bg-ink-900 px-3.5 py-2 text-sm text-ink-900 dark:text-ink-100 placeholder-ink-500 dark:placeholder-ink-400 focus:outline-none focus:ring-2 focus:ring-brand-500/40 focus:border-brand-500 transition;
+  }
+  select.input {
+    @apply appearance-none bg-no-repeat pe-9 ps-3.5;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23586780' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
+    background-size: 1.1rem; background-position: right 0.75rem center;
+  }
+  [dir='rtl'] select.input { background-position: left 0.75rem center; }
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-150 disabled:opacity-50 disabled:pointer-events-none;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors duration-150 disabled:opacity-50 disabled:pointer-events-none;
   }
   .btn-primary {
     @apply btn bg-brand-500 text-white hover:bg-brand-600 shadow-soft;
@@ -69,7 +98,7 @@ html[dir='rtl'] body {
     @apply btn text-ink-700 dark:text-ink-200 hover:bg-ink-100 dark:hover:bg-ink-800;
   }
   .btn-outline {
-    @apply btn border border-ink-200 dark:border-ink-700 text-ink-700 dark:text-ink-200 hover:bg-ink-50 dark:hover:bg-ink-800;
+    @apply btn border border-ink-300 dark:border-ink-600 bg-white dark:bg-ink-900 text-ink-700 dark:text-ink-200 hover:bg-ink-50 dark:hover:bg-ink-800;
   }
   .chip {
     @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium;

@@ -62,7 +62,7 @@ app.Use(async (c, next) =>
 {
     var h = c.Response.Headers;
     h["X-Content-Type-Options"] = "nosniff"; h["X-Frame-Options"] = "DENY"; h["Referrer-Policy"] = "same-origin"; h["Permissions-Policy"] = "camera=(self), geolocation=(self), microphone=()";
-    h["Content-Security-Policy"] = "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+    h["Content-Security-Policy"] = "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
     if (c.Request.Path.StartsWithSegments("/api")) h.CacheControl = "no-store";
     await next();
 });

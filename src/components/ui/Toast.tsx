@@ -5,6 +5,7 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import { CheckCircle2, AlertTriangle, XCircle, Info, X } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { useApp } from '@/store/appStore';
 import { useToastStore, type ToastType } from './toastStore';
 
 
@@ -16,16 +17,16 @@ const config: Record<ToastType, { icon: React.ReactNode; bg: string; text: strin
 };
 
 export function ToastContainer() {
-  const { toasts, remove } = useToastStore();
+  const { toasts, remove } = useToastStore(); const { t } = useApp();
   return (
-    <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[9999] flex flex-col gap-2 w-full max-w-sm px-4">
+    <div className="fixed inset-x-0 top-2 mx-auto z-[9999] flex flex-col gap-2 w-full max-w-sm px-4">
       <AnimatePresence>
-        {toasts.map((t) => {
-          const c = config[t.type];
+        {toasts.map((x) => {
+          const c = config[x.type];
           return (
             <motion.div
-              key={t.id}
-              role={t.type === 'error' || t.type === 'warning' ? 'alert' : 'status'}
+              key={x.id}
+              role={x.type === 'error' || x.type === 'warning' ? 'alert' : 'status'}
               initial={{ opacity: 0, y: -20, scale: 0.95 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -20, scale: 0.95 }}
@@ -33,10 +34,10 @@ export function ToastContainer() {
             >
               <span className={cn('shrink-0', c.text)}>{c.icon}</span>
               <div className="flex-1 min-w-0">
-                <p className={cn('text-sm font-semibold', c.text)}>{t.title}</p>
-                {t.message && <p className="text-xs text-ink-500 dark:text-ink-400 mt-0.5">{t.message}</p>}
+                <p className={cn('text-sm font-semibold', c.text)}>{x.title}</p>
+                {x.message && <p className="text-xs text-ink-500 dark:text-ink-400 mt-0.5">{x.message}</p>}
               </div>
-              <button onClick={() => remove(t.id)} className="p-0.5 rounded text-ink-400 hover:bg-ink-100 dark:hover:bg-ink-800 transition shrink-0">
+              <button onClick={() => remove(x.id)} aria-label={t('ui.dialog.close')} className="grid h-7 w-7 place-items-center rounded text-ink-500 hover:bg-ink-100 dark:hover:bg-ink-800 transition shrink-0">
                 <X className="w-3.5 h-3.5" />
               </button>
             </motion.div>

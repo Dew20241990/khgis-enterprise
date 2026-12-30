@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, CloudOff, FlaskConical, LogOut, Menu, Moon, RefreshCw, Sun, UploadCloud, X } from 'lucide-react';
+import { Bell, ChevronRight, CloudOff, FlaskConical, LogOut, Menu, Moon, PanelRightClose, PanelRightOpen, RefreshCw, Sun, UploadCloud, X } from 'lucide-react';
 import { BrandLogo } from '@/components/shell/BrandLogo';
 import { Modal } from '@/components/ui/Modal';
 import { toast } from '@/components/ui/toastStore';
@@ -21,7 +21,7 @@ const LANGS: { id: Locale; label: string; full: string }[] = [
 ];
 export function LanguageButtons() {
   const { locale, setLocale, t } = useApp();
-  return <div role="group" aria-label={t('language')} className="flex rounded-xl border border-ink-200 bg-white p-0.5 dark:border-ink-700 dark:bg-ink-900">{LANGS.map((x) => <button key={x.id} type="button" title={x.full} aria-pressed={locale === x.id} onClick={() => setLocale(x.id)} className={cn('h-9 min-w-[2.25rem] rounded-lg text-xs font-semibold', locale === x.id ? 'bg-brand-600 text-white' : 'text-ink-600 hover:bg-ink-100 dark:text-ink-300 dark:hover:bg-ink-800')}>{x.label}</button>)}</div>;
+  return <div role="group" aria-label={t('language')} className="flex rounded-lg border border-ink-300 bg-white p-0.5 dark:border-ink-700 dark:bg-ink-900">{LANGS.map((x) => <button key={x.id} type="button" title={x.full} aria-pressed={locale === x.id} onClick={() => setLocale(x.id)} className={cn('h-9 min-w-[2.25rem] rounded-md text-xs font-semibold', locale === x.id ? 'bg-brand-600 text-white' : 'text-ink-600 hover:bg-ink-100 dark:text-ink-300 dark:hover:bg-ink-800')}>{x.label}</button>)}</div>;
 }
 function ConnectionBadge() {
   const l = useL(); const { state, lastSync } = useConnection(); const { cached, cachedAt } = useSession();
@@ -29,11 +29,19 @@ function ConnectionBadge() {
   const at = cached ? cachedAt : lastSync;
   return <button type="button" onClick={() => void sync().then(() => flush())} title={at ? `${l.t('c.lastSync')} ${l.time(at)}` : undefined} aria-live="polite" data-connection={state} className={cn('chip min-h-[2rem] whitespace-nowrap ring-1', tone)}>{state === 'DISCONNECTED' ? <CloudOff className="h-3.5 w-3.5" /> : <RefreshCw className={cn('h-3.5 w-3.5', state === 'SYNCHRONIZING' && 'animate-spin')} />}<span>{l.t(`conn.${state}`)}</span></button>;
 }
-function Nav({ onPick }: { onPick?: () => void }) {
+/** The narrow sidebar is a habit of one person on one computer, so it stays in the browser. */
+const narrowSaved = () => { try { return localStorage.getItem('oures.sidebar') === 'narrow'; } catch { return false; } };
+/** Section and page, on wide screens. */
+function Trail() {
+  const { t } = useApp(); const { pathname } = useLocation(); const g = NAV.find((x) => x.items.some((i) => i.to !== '/' && pathname.startsWith(i.to))); const i = g?.items.find((x) => x.to !== '/' && pathname.startsWith(x.to));
+  if (!g || !i) return null; const deep = pathname !== i.to;
+  return <nav aria-label={t('c.trail')} className="hidden min-w-0 items-center gap-1.5 text-sm text-ink-600 dark:text-ink-300 xl:flex"><span>{t(g.label)}</span><ChevronRight className="h-3.5 w-3.5 shrink-0 rtl:rotate-180" aria-hidden="true" />{deep ? <Link to={i.to} className="font-medium text-brand-700 hover:underline dark:text-brand-300">{t(i.label)}</Link> : <span aria-current="page" className="font-medium text-ink-900 dark:text-white">{t(i.label)}</span>}</nav>;
+}
+function Nav({ onPick, narrow }: { onPick?: () => void; narrow?: boolean }) {
   const { t } = useApp(); const perms = useSession((s) => s.user?.permissions) ?? [];
-  return <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4">{NAV.map((g) => {
+  return <nav aria-label={t('c.menu')} className={cn('sidebar-scroll flex-1 overflow-y-auto px-3 py-4', narrow ? 'space-y-3' : 'space-y-5')}>{NAV.map((g) => {
     const items = g.items.filter((i) => perms.includes(i.needs));
-    return items.length > 0 && <div key={g.label}><p className="mb-1 px-3 text-xs font-semibold text-ink-500 dark:text-ink-400">{t(g.label)}</p>{items.map((i) => <NavLink key={i.to} to={i.to} end={i.to === '/'} onClick={onPick} className={({ isActive }) => cn('nav-item min-h-[2.5rem] py-2', isActive && 'nav-item-active')}><i.icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" /><span className="truncate">{t(i.label)}</span></NavLink>)}</div>;
+    return items.length > 0 && <div key={g.label}>{narrow ? <hr className="mb-3 border-white/15 first:hidden" /> : <p className="mb-1 px-3 text-xs font-medium text-success-200">{t(g.label)}</p>}{items.map((i) => <NavLink key={i.to} to={i.to} end={i.to === '/'} onClick={onPick} title={narrow ? t(i.label) : undefined} aria-label={narrow ? t(i.label) : undefined} className={({ isActive }) => cn('side-link', narrow && 'justify-center px-0', isActive && 'side-link-active')}><i.icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />{!narrow && <span className="min-w-0 flex-1 leading-snug">{t(i.label)}</span>}</NavLink>)}</div>;
   })}</nav>;
 }
 export function Shell({ children }: { children: ReactNode }) {
@@ -41,27 +49,32 @@ export function Shell({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false); const [bell, setBell] = useState(false); const [leaving, setLeaving] = useState(false); const unread = data.notices.filter((n) => !n.readAt).length;
   useEffect(() => { window.scrollTo(0, 0); }, [location.pathname]);
   const out = async () => { try { await signOut(); } catch { toast.warning(t('c.logoutOffline')); } };
-  const brand = <Link to="/" className="flex h-16 shrink-0 items-center gap-3 border-b border-ink-200 px-4 dark:border-ink-800"><BrandLogo size={44} /><span className="min-w-0"><span className="block truncate text-sm font-bold">{t('appShort')}</span><span className="block truncate text-xs text-ink-500 dark:text-ink-400">{t('appSubtitle')}</span></span></Link>;
+  const [narrow, setNarrow] = useState(narrowSaved); const drawer = useRef<HTMLDivElement>(null);
+  const fold = () => { setNarrow(!narrow); try { localStorage.setItem('oures.sidebar', narrow ? 'wide' : 'narrow'); } catch { /* a convenience only */ } };
+  useEffect(() => { if (!open) return; drawer.current?.focus(); const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); }; document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key); }, [open]);
+  const brand = (small: boolean) => <Link to="/" title={small ? t('appShort') : undefined} className={cn('flex min-h-[4rem] shrink-0 items-center gap-3 border-b border-white/15 py-2.5', small ? 'justify-center px-2' : 'px-4')}><BrandLogo size={44} />{!small && <span className="min-w-0"><span className="block truncate font-bold text-white">{t('appShort')}</span><span className="block text-xs text-success-100">{t('appSubtitle')}</span></span>}</Link>;
   const icon = 'grid h-10 w-10 shrink-0 place-items-center rounded-xl text-ink-600 hover:bg-ink-100 dark:text-ink-300 dark:hover:bg-ink-800';
   return (
     <div className="flex min-h-screen bg-ink-50 text-ink-900 dark:bg-ink-950 dark:text-ink-100">
-      <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-e border-ink-200 bg-white dark:border-ink-800 dark:bg-ink-900 lg:flex">{brand}<Nav /></aside>
-      {open && <div className="fixed inset-0 z-[90] lg:hidden"><div className="absolute inset-0 bg-ink-950/50" onClick={() => setOpen(false)} /><div className="absolute inset-y-0 start-0 flex w-72 max-w-[85vw] flex-col bg-white dark:bg-ink-900">{brand}<button aria-label={t('ui.dialog.close')} className={cn(icon, 'absolute end-2 top-3')} onClick={() => setOpen(false)}><X className="h-5 w-5" /></button><Nav onPick={() => setOpen(false)} /></div></div>}
+      <a href="#content" className="sr-only z-[200] rounded-lg bg-white px-4 py-2 font-medium text-brand-700 focus:not-sr-only focus:fixed focus:start-4 focus:top-3">{t('c.skip')}</a>
+      <aside className={cn('sticky top-0 hidden h-screen shrink-0 flex-col bg-success-900 text-white dark:border-e dark:border-ink-800 lg:flex', narrow ? 'w-[4.75rem]' : 'w-[17rem]')}>{brand(narrow)}<Nav narrow={narrow} /><div className="shrink-0 border-t border-white/15"><button type="button" onClick={fold} aria-expanded={!narrow} title={t(narrow ? 'c.unfold' : 'c.fold')} className={cn('side-link mx-3 my-2 w-[calc(100%-1.5rem)]', narrow && 'justify-center px-0')}>{narrow ? <PanelRightOpen className="h-[18px] w-[18px] ltr:rotate-180" aria-hidden="true" /> : <PanelRightClose className="h-[18px] w-[18px] ltr:rotate-180" aria-hidden="true" />}<span className={narrow ? 'sr-only' : ''}>{t(narrow ? 'c.unfold' : 'c.fold')}</span></button></div></aside>
+      {open && <div className="fixed inset-0 z-[90] lg:hidden"><div className="absolute inset-0 bg-ink-950/50" onClick={() => setOpen(false)} /><div ref={drawer} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t('c.menu')} className="absolute inset-y-0 start-0 flex w-[19rem] max-w-[88vw] flex-col bg-success-900 text-white outline-none"><div className="pe-12">{brand(false)}</div><button aria-label={t('ui.dialog.close')} className="absolute end-2 top-3 grid h-11 w-11 place-items-center rounded-lg text-white hover:bg-white/10" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button><Nav onPick={() => setOpen(false)} /></div></div>}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-40 flex h-16 items-center gap-1.5 border-b border-ink-200 bg-white px-3 dark:border-ink-800 dark:bg-ink-900 lg:px-6">
+        <header className="sticky top-0 z-40 flex h-16 items-center gap-1.5 border-b border-ink-200 bg-white px-3 dark:border-ink-800 dark:bg-ink-900 lg:gap-3 lg:px-6">
           <button aria-label={t('openSidebar')} className={cn(icon, 'lg:hidden')} onClick={() => setOpen(true)}><Menu className="h-5 w-5" /></button>
+          <Trail />
           <ConnectionBadge />
-          <span className="chip hidden bg-brand-50 text-brand-700 dark:bg-brand-600/20 dark:text-brand-200 md:inline-flex">{l.e('env', 'operational')}</span>
+          <span className="chip hidden bg-brand-50 text-brand-700 dark:bg-brand-600/20 dark:text-brand-200 2xl:inline-flex">{l.e('env', 'operational')}</span>
           {pending.length > 0 && <Link to="/field" className="chip min-h-[2rem] bg-warning-100 text-warning-800 dark:bg-warning-600/20 dark:text-warning-200"><UploadCloud className="h-3.5 w-3.5" />{t('c.unsent', { n: pending.length })}</Link>}
           <div className="flex-1" />
           <div className="hidden sm:block"><LanguageButtons /></div>
           <button className={cn(icon, 'hidden sm:grid')} aria-label={theme === 'light' ? t('darkMode') : t('lightMode')} onClick={toggleTheme}>{theme === 'light' ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}</button>
-          <button className={cn(icon, 'relative')} aria-label={t('notifications')} onClick={() => { setBell(true); if (unread) void change(() => api.post('/notifications/read')).then(() => undefined, () => undefined); }}><Bell className="h-5 w-5" />{unread > 0 && <span className="absolute end-1 top-1 grid h-4 min-w-[1rem] place-items-center rounded-full bg-danger-600 px-1 text-[10px] font-bold text-white">{unread}</span>}</button>
+          <button className={cn(icon, 'relative')} aria-label={t('notifications')} onClick={() => { setBell(true); if (unread) void change(() => api.post('/notifications/read')).then(() => undefined, () => undefined); }}><Bell className="h-5 w-5" />{unread > 0 && <span className="absolute end-1 top-1 grid h-4 min-w-[1rem] place-items-center rounded-full bg-danger-600 px-1 text-2xs font-bold text-white">{unread}</span>}</button>
           <span className="hidden max-w-[10rem] truncate px-2 text-sm font-medium xl:inline">{user?.displayName}</span>
           <button className={icon} aria-label={t('logout')} title={t('logout')} onClick={() => (pending.length ? setLeaving(true) : void out())}><LogOut className="h-5 w-5 rtl:rotate-180" /></button>
         </header>
         {cached && <p role="status" className="border-b border-warning-300 bg-warning-50 px-4 py-2.5 text-sm text-warning-800 dark:border-warning-600/40 dark:bg-warning-600/10 dark:text-warning-200 lg:px-6">{t('c.cachedNotice', { at: l.time(cachedAt) })}</p>}
-        <main className="mx-auto w-full max-w-[1600px] flex-1 p-4 lg:p-6">{children}</main>
+        <main id="content" tabIndex={-1} className="outline-none mx-auto w-full max-w-[1600px] flex-1 p-4 lg:p-6">{children}</main>
         <div className="flex items-center justify-between gap-3 border-t border-ink-200 px-4 py-3 text-xs text-ink-500 dark:border-ink-800 dark:text-ink-400 lg:px-6"><span>{t('govFooter')}</span><span className="sm:hidden"><LanguageButtons /></span><button onClick={() => switchWorkspace('demo')} className="flex items-center gap-1.5 hover:underline"><FlaskConical className="h-3.5 w-3.5" />{t('c.openDemo')}</button></div>
       </div>
       <Modal open={bell} onClose={() => setBell(false)} title={t('notifications')}>

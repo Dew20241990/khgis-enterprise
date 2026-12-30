@@ -1,5 +1,6 @@
 export type Cell = string | number;
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[^\t\n\r\x20-\uFFFF]/g, '');  
+// Direction marks help on screen only; in a file they would hide inside the value.
+const esc = (s: string) => s.replace(/[\u2066-\u2069]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/[^\t\n\r\x20-\uFFFF]/g, '');  
 const col = (i: number): string => (i >= 26 ? col(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + (i % 26));
 /** Minimal real Excel workbook. Text is stored as text, so no value can run as a formula. */
 export async function toXlsx(sheet: string, rows: Cell[][], rtl: boolean): Promise<Blob> {

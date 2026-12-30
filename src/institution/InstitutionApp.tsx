@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { BrandLogo } from '@/components/shell/BrandLogo';
+import { Skeleton, SkeletonRows } from '@/components/ui/Feedback';
 import { ToastContainer } from '@/components/ui/Toast';
 import { useDocumentSettings } from '@/lib/useDocumentSettings';
 import { useApp } from '@/store/appStore';
@@ -20,6 +21,11 @@ const Points = lazy(() => registers().then((m) => ({ default: m.Points }))); con
 function Waiting() {
   const { t } = useApp();
   return <div className="grid min-h-screen place-items-center bg-ink-50 dark:bg-ink-950"><div className="flex flex-col items-center gap-4 text-sm text-ink-600 dark:text-ink-300"><BrandLogo size={112} /><Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />{t('c.loading')}</div></div>;
+}
+/** The page's outline while its code loads. */
+function PageLoading() {
+  const { t } = useApp();
+  return <div role="status"><span className="sr-only">{t('c.loading')}</span><Skeleton className="mb-6 h-9 w-56" /><div className="card"><SkeletonRows count={7} /></div></div>;
 }
 function Guard({ needs, children }: { needs: Permission; children: ReactNode }) {
   const ok = useSession((s) => s.user?.permissions.includes(needs) ?? false);
@@ -41,7 +47,7 @@ export default function InstitutionApp() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <Shell>
-        <Suspense fallback={<div className="grid h-64 place-items-center"><Loader2 className="h-6 w-6 animate-spin text-brand-600" /></div>}>
+        <Suspense fallback={<PageLoading />}>
           <Routes>
             <Route path="/" element={home} />
             {r('/map', 'ops.view', <MapPage />)}{r('/alerts', 'ops.view', <Alerts />)}{r('/field', 'field.submit', <Field />)}{r('/tours', 'ops.view', <Tours />)}{r('/tours/:id', 'ops.view', <TourPage />)}{r('/waste', 'ops.view', <Waste />)}{r('/points', 'ops.view', <Points />)}{r('/containers', 'ops.view', <Containers />)}

@@ -281,7 +281,7 @@ export function EnterpriseDataTable<T extends object>({
   };
 
   const headerDensityClasses: Record<Density, string> = {
-    compact: 'py-2 text-[10px]',
+    compact: 'py-2 text-2xs',
     comfortable: 'py-3 text-xs',
     spacious: 'py-3.5 text-xs',
   };
@@ -297,7 +297,7 @@ export function EnterpriseDataTable<T extends object>({
         onClick={() => handleSort(col.key, col.sortable)}
         aria-sort={isSorted ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
         className={cn(
-          'px-3 font-semibold text-ink-500 dark:text-ink-400 uppercase tracking-wide whitespace-nowrap select-none',
+          'px-3 font-semibold text-ink-500 dark:text-ink-400 whitespace-nowrap select-none',
           headerDensityClasses[density],
           ALIGN_TEXT[align],
           col.sortable && 'cursor-pointer hover:text-ink-700 dark:hover:text-ink-200',
@@ -320,7 +320,7 @@ export function EnterpriseDataTable<T extends object>({
             onChange={(e) => { setColumnSearch((prev) => ({ ...prev, [col.key]: e.target.value })); setPage(0); }}
             placeholder={t('ui.table.searchColumn')}
             aria-label={`${t('ui.table.searchColumn')} ${col.header}`}
-            className="w-full mt-1.5 px-2 py-1 text-[10px] font-normal normal-case rounded-md bg-ink-100/60 dark:bg-ink-900/60 border border-ink-200/50 dark:border-ink-700/50 outline-none focus:ring-1 ring-brand-500/30 text-ink-700 dark:text-ink-200"
+            className="w-full mt-1.5 px-2 py-1 text-2xs font-normal normal-case rounded-md bg-ink-100/60 dark:bg-ink-900/60 border border-ink-200/50 dark:border-ink-700/50 outline-none focus:ring-1 ring-brand-500/30 text-ink-700 dark:text-ink-200"
           />
         )}
       </th>
@@ -366,12 +366,12 @@ export function EnterpriseDataTable<T extends object>({
           {title && (
             <div className="flex items-center gap-2 me-auto">
               <h3 className="text-sm font-semibold text-ink-900 dark:text-white">{title}</h3>
-              {subtitle && <span className="text-xs text-ink-400">{subtitle}</span>}
+              {subtitle && <span className="text-xs text-ink-500">{subtitle}</span>}
             </div>
           )}
           {/* Global search */}
           <div className="relative">
-            <Search className="w-4 h-4 text-ink-400 absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
+            <Search className="w-4 h-4 text-ink-500 absolute top-1/2 -translate-y-1/2 start-3 pointer-events-none" />
             <input
               type="search"
               value={globalSearch}
@@ -402,7 +402,7 @@ export function EnterpriseDataTable<T extends object>({
                   initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
                   className="absolute top-full mt-1 end-0 z-50 glass-strong rounded-xl shadow-lifted p-2 w-48 max-h-64 overflow-y-auto"
                 >
-                  <p className="text-[10px] font-bold uppercase text-ink-400 px-2 py-1">{t('columnVisibility')}</p>
+                  <p className="text-2xs font-bold text-ink-500 px-2 py-1">{t('columnVisibility')}</p>
                   {columns.filter((c) => c.header).map((c) => (
                     <label key={c.key} className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-ink-50 dark:hover:bg-ink-800/60 cursor-pointer">
                       <input
@@ -534,7 +534,7 @@ export function EnterpriseDataTable<T extends object>({
       </div>
 
       {/* Table */}
-      <div ref={tableRef} className="flex-1 overflow-auto rounded-xl border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900">
+      <div ref={tableRef} tabIndex={0} className="flex-1 overflow-auto rounded-xl border border-ink-200 dark:border-ink-800 bg-white dark:bg-ink-900">
         <table className="w-full" data-testid="data-table">
           <thead className="sticky top-0 z-30">
             <tr className="bg-ink-50 dark:bg-ink-800/90 backdrop-blur border-b border-ink-200 dark:border-ink-800">
@@ -553,12 +553,12 @@ export function EnterpriseDataTable<T extends object>({
               <tr>
                 <td colSpan={visibleColumns.length + (selectable ? 1 : 0)} className="py-20 text-center">
                   <RefreshCw className="w-6 h-6 text-ink-300 animate-spin mx-auto" />
-                  <p className="text-sm text-ink-400 mt-2">{t('loading')}</p>
+                  <p className="text-sm text-ink-500 mt-2">{t('loading')}</p>
                 </td>
               </tr>
             ) : pagedRows.length === 0 ? (
               <tr>
-                <td colSpan={visibleColumns.length + (selectable ? 1 : 0)} className="py-16 text-center text-ink-400 dark:text-ink-500">
+                <td colSpan={visibleColumns.length + (selectable ? 1 : 0)} className="py-16 text-center text-ink-500 dark:text-ink-500">
                   {emptyText ?? (rows.length > 0 ? t('noResults') : t('noData'))}
                 </td>
               </tr>

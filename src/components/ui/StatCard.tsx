@@ -29,7 +29,7 @@ export function StatCard({ label, value, icon, tone = 'brand', delta, hint }: St
         <div>
           <p className="text-xs font-medium text-ink-500 dark:text-ink-400">{label}</p>
           <p className="text-2xl font-bold text-ink-900 dark:text-white mt-1.5 tracking-tight">{value}</p>
-          {hint && <p className="text-xs text-ink-400 dark:text-ink-500 mt-1">{hint}</p>}
+          {hint && <p className="text-xs text-ink-500 dark:text-ink-500 mt-1">{hint}</p>}
         </div>
         <div className={cn('w-11 h-11 rounded-xl flex items-center justify-center bg-gradient-to-br', toneMap[tone])}>
           {icon}
@@ -41,7 +41,7 @@ export function StatCard({ label, value, icon, tone = 'brand', delta, hint }: St
             {delta >= 0 ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
             {Math.abs(delta)}%
           </span>
-          <span className="text-xs text-ink-400 dark:text-ink-500">{t('ui.statCard.vsLastMonth')}</span>
+          <span className="text-xs text-ink-500 dark:text-ink-500">{t('ui.statCard.vsLastMonth')}</span>
         </div>
       )}
     </div>

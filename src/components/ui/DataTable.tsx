@@ -47,7 +47,7 @@ export function DataTable<T extends object>({
         <tbody>
           {rows.length === 0 ? (
             <tr>
-              <td colSpan={columns.length + (selectable ? 1 : 0)} className="px-4 py-12 text-center text-ink-400 dark:text-ink-500">{emptyText ?? t('noData')}</td>
+              <td colSpan={columns.length + (selectable ? 1 : 0)} className="px-4 py-12 text-center text-ink-500 dark:text-ink-500">{emptyText ?? t('noData')}</td>
             </tr>
           ) : (
             rows.map((row) => {

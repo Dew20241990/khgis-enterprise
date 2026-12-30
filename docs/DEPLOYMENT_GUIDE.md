@@ -34,11 +34,22 @@ Then open `https://<name>` and, on phones, add it to the home screen.
 
 Sign in, change the password, then follow the list on the dashboard: employees and teams, trucks, sectors, assignment, first tour. Create one account per person under *Accounts and access* and link it to the employee.
 
+## Map
+
+1. **Choose the background.** *Administration → Map settings → Base map*. Read the provider's terms, then tick the licence box and note the contract. OpenStreetMap's public tiles are meant for light use; Esri's imagery needs an agreement for institutional use. For daily work, use a paid provider or your own tile server. A key written in the address is visible to every user: restrict it to your address at the provider.
+2. **Decide who sees each layer**, on the same screen. The server applies it in lists too.
+3. **Give editing rights** in *Accounts and access*: *GIS administrator* edits the whole map. Deleting is a separate right.
+4. **Import the commune boundaries** in *Daïras and communes*, with their official source.
+
+Fonts are part of the application. Only the map background needs Internet.
+
 ## Update
 
 ```bash
 cd /opt/oures/deploy && docker compose --profile tools run --rm tools backup && git pull && docker compose up -d --build
 ```
+
+The database structure changes in this version (migrations `0004` and `0005`). The `migrate` service first makes a backup and verifies it; if that fails, nothing is changed. Then reload the page twice on each phone to replace the stored application.
 
 ## If something fails
 
@@ -47,6 +58,7 @@ cd /opt/oures/deploy && docker compose --profile tools run --rm tools backup && 
 | "Disconnected" everywhere | `docker compose ps`, `docker compose logs app --tail 50` |
 | "The database is unavailable" | `docker compose logs db --tail 50`, free disk space |
 | Phone camera or GPS refused | the certificate is not trusted, or the address is `http://` |
-| Grey map | no Internet for the map background; records still show |
+| Grey map | no Internet for the background, or the provider refuses the address; records still show |
+| Arabic in a different font | the page is an old stored copy: reload twice |
 
 Ports 80 and 443 must not be opened to the Internet without a separate security review.

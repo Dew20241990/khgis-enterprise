@@ -192,14 +192,14 @@ export function SmartForm({
           </span>
         )}
         <div className="flex items-center gap-1 ms-auto">
-          <button onClick={undo} disabled={historyIndex <= 0} className="p-1 rounded text-ink-400 hover:bg-ink-100 dark:hover:bg-ink-800 disabled:opacity-30 transition" title={t('ui.form.undo')} aria-label={t('ui.form.undo')}>
+          <button onClick={undo} disabled={historyIndex <= 0} className="p-1 rounded text-ink-500 hover:bg-ink-100 dark:hover:bg-ink-800 disabled:opacity-30 transition" title={t('ui.form.undo')} aria-label={t('ui.form.undo')}>
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
-          <button onClick={redo} disabled={historyIndex >= history.length - 1} className="p-1 rounded text-ink-400 hover:bg-ink-100 dark:hover:bg-ink-800 disabled:opacity-30 transition" title={t('ui.form.redo')} aria-label={t('ui.form.redo')}>
+          <button onClick={redo} disabled={historyIndex >= history.length - 1} className="p-1 rounded text-ink-500 hover:bg-ink-100 dark:hover:bg-ink-800 disabled:opacity-30 transition" title={t('ui.form.redo')} aria-label={t('ui.form.redo')}>
             <RotateCcw className="w-3.5 h-3.5 scale-x-[-1]" />
           </button>
           {autoSave && (
-            <button onClick={clearDraft} className="text-[10px] text-ink-400 hover:text-danger-500 transition">{t('ui.form.clearDraft')}</button>
+            <button onClick={clearDraft} className="text-2xs text-ink-500 hover:text-danger-500 transition">{t('ui.form.clearDraft')}</button>
           )}
         </div>
       </div>
@@ -316,7 +316,7 @@ function FieldRenderer({
             <option value="">{t('ui.form.choose')}</option>
             {field.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           </select>
-          <ChevronDown className="w-4 h-4 text-ink-400 absolute top-1/2 -translate-y-1/2 end-2.5 pointer-events-none" />
+          <ChevronDown className="w-4 h-4 text-ink-500 absolute top-1/2 -translate-y-1/2 end-2.5 pointer-events-none" />
         </div>
       )}
 
@@ -333,7 +333,7 @@ function FieldRenderer({
             onChange={(e) => onChange(e.target.value)}
             className={cn('input ps-9', showError && 'border-danger-400 ring-1 ring-danger-400/30')}
           />
-          <Calendar className="w-4 h-4 text-ink-400 absolute top-1/2 -translate-y-1/2 start-2.5 pointer-events-none" />
+          <Calendar className="w-4 h-4 text-ink-500 absolute top-1/2 -translate-y-1/2 start-2.5 pointer-events-none" />
         </div>
       )}
 
@@ -346,7 +346,7 @@ function FieldRenderer({
             onChange={(e) => onChange(e.target.value)}
             className={cn('input ps-9', showError && 'border-danger-400 ring-1 ring-danger-400/30')}
           />
-          <Clock className="w-4 h-4 text-ink-400 absolute top-1/2 -translate-y-1/2 start-2.5 pointer-events-none" />
+          <Clock className="w-4 h-4 text-ink-500 absolute top-1/2 -translate-y-1/2 start-2.5 pointer-events-none" />
         </div>
       )}
 
@@ -389,9 +389,9 @@ function FieldRenderer({
         <FileUploadField field={field} value={value} onChange={onChange} error={showError} />
       )}
 
-      {field.helpText && !showError && <p className="text-[10px] text-ink-400">{field.helpText}</p>}
+      {field.helpText && !showError && <p className="text-2xs text-ink-500">{field.helpText}</p>}
       {showError && (
-        <p className="text-[10px] text-danger-500 flex items-center gap-1">
+        <p className="text-2xs text-danger-500 flex items-center gap-1">
           <AlertCircle className="w-3 h-3" /> {error}
         </p>
       )}
@@ -421,7 +421,7 @@ function AutocompleteField({ id, field, value, onChange, error }: { id: string; 
         placeholder={field.placeholder ?? t('ui.form.searchPlaceholder')}
         className={cn('input pe-8', error && 'border-danger-400 ring-1 ring-danger-400/30')}
       />
-      <Search className="w-4 h-4 text-ink-400 absolute top-1/2 -translate-y-1/2 end-2.5" />
+      <Search className="w-4 h-4 text-ink-500 absolute top-1/2 -translate-y-1/2 end-2.5" />
       <AnimatePresence>
         {open && filtered.length > 0 && (
           <motion.div
@@ -486,7 +486,7 @@ function GpsField({ value, onChange, error }: { value: GpsValue | null; onChange
           {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <MapPin className="w-4 h-4" />}
         </button>
       </div>
-      <p className="text-[10px] text-ink-400">{t('ui.form.gpsHint')}</p>
+      <p className="text-2xs text-ink-500">{t('ui.form.gpsHint')}</p>
     </div>
   );
 }
@@ -525,17 +525,17 @@ function FileUploadField({ field, value, onChange, error }: { field: FormField; 
         )}
       >
         <input ref={inputRef} type="file" accept={accept} multiple className="hidden" onChange={(e) => e.target.files && handleFiles(e.target.files)} />
-        <Icon className="w-6 h-6 text-ink-400 mx-auto mb-1" />
+        <Icon className="w-6 h-6 text-ink-500 mx-auto mb-1" />
         <p className="text-xs text-ink-500">{field.placeholder ?? t('ui.form.dropFiles')}</p>
       </div>
       {files.length > 0 && (
         <div className="space-y-1">
           {files.map((f, i) => (
             <div key={i} className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-ink-50 dark:bg-ink-800/60 text-xs">
-              <File className="w-3.5 h-3.5 text-ink-400 shrink-0" />
+              <File className="w-3.5 h-3.5 text-ink-500 shrink-0" />
               <span className="flex-1 truncate text-ink-700 dark:text-ink-200">{f.name}</span>
-              <span className="text-[10px] text-ink-400">{(f.size / 1024).toFixed(0)} KB</span>
-              <button onClick={(e) => { e.stopPropagation(); removeFile(i); }} className="p-0.5 rounded text-ink-400 hover:text-danger-500 transition" aria-label={t('ui.form.removeFile')} title={t('ui.form.removeFile')}>
+              <span className="text-2xs text-ink-500">{(f.size / 1024).toFixed(0)} KB</span>
+              <button onClick={(e) => { e.stopPropagation(); removeFile(i); }} className="p-0.5 rounded text-ink-500 hover:text-danger-500 transition" aria-label={t('ui.form.removeFile')} title={t('ui.form.removeFile')}>
                 <X className="w-3 h-3" />
               </button>
             </div>

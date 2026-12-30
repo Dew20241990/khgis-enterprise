@@ -17,7 +17,7 @@ export function PageHeader({ title, subtitle, icon, actions }: PageHeaderProps) 
           </div>
         )}
         <div>
-          <h1 className="text-xl font-bold text-ink-900 dark:text-white tracking-tight">{title}</h1>
+          <h1 className="text-2xl font-bold text-ink-900 dark:text-white">{title}</h1>
           {subtitle && <p className="text-sm text-ink-500 dark:text-ink-400 mt-0.5">{subtitle}</p>}
         </div>
       </div>

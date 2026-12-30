@@ -19,7 +19,7 @@ export function neutralizeFormula(value: string): string {
 export function csvCell(value: unknown): string {
   let text: string;
   if (value === null || value === undefined) text = '';
-  else if (typeof value === 'string') text = neutralizeFormula(value);
+  else if (typeof value === 'string') text = neutralizeFormula(value.replace(/[\u2066-\u2069]/g, ''));
   else if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') text = String(value);
   else if (value instanceof Date) text = Number.isNaN(value.getTime()) ? '' : value.toISOString();
   else text = neutralizeFormula(JSON.stringify(value) ?? '');

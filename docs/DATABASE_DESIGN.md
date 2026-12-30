@@ -1,12 +1,12 @@
 # Database design
 
-PostgreSQL 16 + PostGIS 3.4. 49 tables in four schemas, plus `public.schema_migrations`.
+PostgreSQL 16 + PostGIS 3.4. 57 tables in four schemas, plus `public.schema_migrations`.
 
 | Schema | Tables |
 |---|---|
 | `auth` | users, roles, permissions, role_permissions, user_roles, refresh_tokens |
 | `geo` | dairas, communes, commune_boundaries |
-| `ops` | employees, teams, team_members, sectors, sector_parents, sector_versions, sector_assignments, assignment_employees, assignment_equipment, vehicles, gps_devices, vehicle_positions, fuel_records, equipment, collection_points, containers, lighting_assets, green_spaces, qr_codes, collection_tours, tour_members, tour_points, tour_exceptions, weighbridge_records (past records only), waste_records, waste_corrections, waste_categories, unloading_centers, work_orders, maintenance_records, maintenance_plans, interventions, intervention_evidence, files, notifications, idempotency_keys, three `*_transitions` tables |
+| `ops` | employees, teams, team_members, sectors, sector_parents, sector_versions, sector_assignments, assignment_employees, assignment_equipment, vehicles, gps_devices, vehicle_positions, fuel_records, equipment, neighborhoods, streets, routes, map_assets, geometry_history, map_layers, map_providers, collection_points, containers, lighting_assets, green_spaces, qr_codes, collection_tours, tour_members, tour_points, tour_exceptions, weighbridge_records (past records only), waste_records, waste_corrections, waste_categories, unloading_centers, work_orders, maintenance_records, maintenance_plans, interventions, intervention_evidence, files, notifications, idempotency_keys, three `*_transitions` tables |
 | `audit` | log |
 
 **Coordinates:** WGS 84 (EPSG:4326), longitude first. Areas are computed on the ellipsoid.
@@ -20,6 +20,7 @@ PostgreSQL 16 + PostGIS 3.4. 49 tables in four schemas, plus `public.schema_migr
 - **Containers:** never `INSTALLED` or `ACTIVE` without distribution date, installation date and position; numbers are never reused.
 - **GPS:** never `CONNECTED` without a device whose telemetry was verified; manual, phone and device positions are separate sources.
 - **Evidence:** before and after images must differ; nobody approves their own submission.
+- **Map:** every change of position or shape keeps the earlier one in `geometry_history`. Archived records cannot receive new work. A record in use cannot be deleted.
 - **History:** operational records cannot be deleted; the audit journal cannot be changed.
 
 ## Not verified data

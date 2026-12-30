@@ -9,6 +9,8 @@ import { toast } from '@/components/ui/toastStore';
 import { ApiError } from '../core/client';
 import { change, useData, type Data } from '../core/store';
 
+/** Keeps a date or a measure whole when it stands beside words of the other direction. Files are written without these marks. */
+const isolate = (s: string) => `\u2068${s}\u2069`;
 /** Text and formatting helpers bound to the active language. */
 // eslint-disable-next-line react-refresh/only-export-components
 export function useL() {
@@ -27,8 +29,8 @@ export function useL() {
       e: (group: string, code: string | null | undefined): string => (code ? has(`oe.${group}.${code}`) ?? code : '—'),
       name: (r: { nameAr?: string; nameFr?: string; nameEn?: string } | null | undefined): string => (r ? { ar: r.nameAr || r.nameFr, fr: r.nameFr || r.nameAr, en: r.nameEn || r.nameFr || r.nameAr }[locale] ?? '' : '—'),
       list: (items: string[]): string => items.join(t('c.listSeparator')),
-      date: (v: string | null | undefined): string => (v ? formatDate(locale, v.length === 10 ? `${v}T12:00:00` : v) : '—'),
-      time: (v: string | null | undefined): string => (v ? formatDate(locale, v, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'),
+      date: (v: string | null | undefined): string => (v ? isolate(formatDate(locale, v.length === 10 ? `${v}T12:00:00` : v)) : '—'),
+      time: (v: string | null | undefined): string => (v ? isolate(formatDate(locale, v, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })) : '—'),
       num: (v: number | null | undefined, max = 2): string => (v === null || v === undefined ? '—' : formatNumber(locale, v, { maximumFractionDigits: max })),
     };
   }, [t, locale]);
@@ -67,17 +69,17 @@ const TONES: Record<string, BadgeTone> = {
 };
 export function Pill({ group, code }: { group: string; code: string | null | undefined }) {
   const l = useL();
-  return code ? <Badge tone={TONES[code] ?? 'neutral'} dot>{l.e(group, code)}</Badge> : <span className="text-ink-400">—</span>;
+  return code ? <Badge tone={TONES[code] ?? 'neutral'} dot>{l.e(group, code)}</Badge> : <span className="text-ink-500">—</span>;
 }
 export function Btn({ children, onClick, kind = 'outline', busy, disabled, icon, type = 'button', className }: { children?: ReactNode; onClick?: () => void; kind?: 'primary' | 'outline' | 'ghost' | 'danger'; busy?: boolean; disabled?: boolean; icon?: ReactNode; type?: 'button' | 'submit'; className?: string }) {
   const k = { primary: 'btn-primary', outline: 'btn-outline', ghost: 'btn-ghost', danger: 'btn bg-danger-600 text-white hover:bg-danger-700' }[kind];
-  return <button type={type} onClick={onClick} disabled={disabled || busy} className={cn(k, 'min-h-[2.5rem]', className)}>{busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : icon}{children}</button>;
+  return <button type={type} onClick={onClick} disabled={disabled || busy} className={cn(k, 'min-h-[2.75rem]', className)}>{busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : icon}{children}</button>;
 }
 export function Tabs<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { id: T; label: string; count?: number }[] }) {
   return (
-    <div role="tablist" className="mb-4 flex gap-1 overflow-x-auto rounded-xl bg-ink-100 p-1 dark:bg-ink-800/60">
+    <div role="tablist" className="mb-4 flex gap-1 overflow-x-auto rounded-lg bg-ink-100 p-1 dark:bg-ink-800/60">
       {items.map((i) => (
-        <button key={i.id} role="tab" aria-selected={value === i.id} onClick={() => onChange(i.id)} className={cn('min-h-[2.25rem] whitespace-nowrap rounded-lg px-3 text-sm font-medium transition', value === i.id ? 'bg-white text-brand-700 shadow-soft dark:bg-ink-900 dark:text-brand-300' : 'text-ink-600 hover:text-ink-900 dark:text-ink-300 dark:hover:text-white')}>
+        <button key={i.id} role="tab" aria-selected={value === i.id} onClick={() => onChange(i.id)} className={cn('min-h-[2.5rem] whitespace-nowrap rounded-md px-3 text-sm font-medium transition', value === i.id ? 'bg-white text-brand-700 shadow-soft dark:bg-ink-900 dark:text-brand-300' : 'text-ink-600 hover:text-ink-900 dark:text-ink-300 dark:hover:text-white')}>
           {i.label}{i.count !== undefined && <span className="ms-1.5 text-xs tabular-nums text-ink-500 dark:text-ink-400">{i.count}</span>}
         </button>
       ))}
@@ -90,7 +92,7 @@ export function Facts({ items }: { items: [string, ReactNode][] }) {
 export function Figure({ label, value, tone, unit }: { label: string; value: ReactNode; tone?: 'danger' | 'warning'; unit?: string }) {
   return (
     <div className="px-4 py-3">
-      <p className={cn('text-2xl font-bold tabular-nums', tone === 'danger' ? 'text-danger-600 dark:text-danger-400' : tone === 'warning' ? 'text-warning-700 dark:text-warning-400' : 'text-ink-900 dark:text-white')}>{value}{unit && <span className="ms-1 text-sm font-medium text-ink-500">{unit}</span>}</p>
+      <p className={cn('text-2xl font-bold tabular-nums', tone === 'danger' ? 'text-danger-600 dark:text-danger-400' : tone === 'warning' ? 'text-warning-700 dark:text-warning-400' : 'text-ink-900 dark:text-white')}>{value}{unit && <> <span className="text-sm font-medium text-ink-500">{unit}</span></>}</p>
       <p className="mt-0.5 text-xs text-ink-500 dark:text-ink-400">{label}</p>
     </div>
   );

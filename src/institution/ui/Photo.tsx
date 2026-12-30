@@ -15,7 +15,7 @@ export function ServerPhoto({ id, alt }: { id: string | null; alt: string }) {
     if (id) api.file(id).then((b) => { if (live) { made = URL.createObjectURL(b); setUrl(made); } }).catch(() => { if (live) setFailed(true); });
     return () => { live = false; if (made) URL.revokeObjectURL(made); };
   }, [id]);
-  if (!id || failed) return <div className="grid aspect-[4/3] place-items-center rounded-lg bg-ink-100 text-ink-400 dark:bg-ink-800"><ImageOff className="h-6 w-6" aria-label={alt} /></div>;
+  if (!id || failed) return <div className="grid aspect-[4/3] place-items-center rounded-lg bg-ink-100 text-ink-500 dark:bg-ink-800"><ImageOff className="h-6 w-6" aria-label={alt} /></div>;
   return url ? <a href={url} target="_blank" rel="noreferrer"><img src={url} alt={alt} className="aspect-[4/3] w-full rounded-lg object-cover" /></a> : <div className="aspect-[4/3] animate-pulse rounded-lg bg-ink-100 dark:bg-ink-800" />;
 }
 

@@ -65,7 +65,7 @@ export function ConfirmDialog({
                   <h3 className="text-sm font-semibold text-ink-900 dark:text-white">{title}</h3>
                   <p className="text-sm text-ink-500 dark:text-ink-400 mt-1">{message}</p>
                 </div>
-                <button onClick={onCancel} aria-label={t('ui.dialog.close')} className="p-1 rounded-lg text-ink-400 hover:bg-ink-100 dark:hover:bg-ink-800 transition">
+                <button onClick={onCancel} aria-label={t('ui.dialog.close')} className="p-1 rounded-lg text-ink-500 hover:bg-ink-100 dark:hover:bg-ink-800 transition">
                   <X className="w-4 h-4" />
                 </button>
               </div>

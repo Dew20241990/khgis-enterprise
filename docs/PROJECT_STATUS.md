@@ -1,34 +1,44 @@
-# Project status — 2026-12-29, branch `feature/oures-geomanager`
+# Project status — 2026-12-30, branch `feature/oures-geomanager`
 
-The institutional application, the API and the database work together. `main` was not changed.
+Phases 4 (manual waste) and 2 (map editing, Arabic interface) are done. Phase 3 has not started. `main` was not changed.
 
-| Check | Result |
+| Check | Result on this version |
 |---|---|
-| `npm run verify` | types, lint, 304 tests, production build: pass |
-| `backend/database/tests/run.sh` | 52 of 52 on PostgreSQL 16 / PostGIS 3.4 |
-| `backend/tests/run.sh` | 36 of 36 on a real database |
-| `npm run e2e` | 21 of 21 in Chrome: four accounts, a phone, connection cuts, server stop, 23 screens in three languages and two sizes |
+| `npm run verify` | types, lint, 310 tests, production build: pass |
+| `backend/database/tests/run.sh` | 67 of 67 on PostgreSQL 16 / PostGIS 3.4 |
+| `backend/database/tests/upgrade.sh` | 6 of 6: verified backup, migration of a database with older records, restore, comparison |
+| `backend/tests/run.sh` | 53 of 53 on a real database |
+| `npm run e2e` | 42 of 42 in Chrome |
+| Accessibility scan (axe-core, WCAG 2.2 A and AA) | No violation on 25 Arabic screens, desktop and phone. An automatic scan finds only part of the problems |
+
+The browser run uses eight accounts, a phone, connection cuts and a server stop, then opens 25 screens in three languages and three sizes and looks for cut text, overflow and untranslated words.
 
 ## Implemented and verified in the browser, down to the database
 
-Sign-in and forced password change · employees, teams, vehicles, accounts, fuel · sector drawing · team assignment · collection points · tour from planning to closure without QR · weighbridge ticket · before and after photographs, phone position · containers from batch registration to service · QR generation and A4 labels (12 of 12 printed codes decoded) · lamp fault from report to closure, which updates the lamp's condition · work kept on the phone without connection and sent once · offline start · dashboard, map, reports with Excel and PDF, audit journal · refusal of administration to a field worker, also by the API.
+- Everything of the first version: accounts, people, fleet, sectors, assignment, tours to closure, photographs, containers with QR, lighting repairs, work orders, offline work, reports.
+- **Manual waste:** kg or tonnes, with or without a tour, repeated entry questioned, approval, correction approved by another person, configurable categories.
+- **Main map:** drawing a polygon, a street and a route; adding and moving a lighting pole and a container; changing a shape corner by corner with undo; editing details; archive, restore, delete; persistence after reload; a second authorised account; refusal of an unauthorised account in the screen and in the API; GeoJSON export, trial and import; rights per layer; adding a background.
+- **Interface:** Arabic fonts in four weights served by the application, language change without losing the page, dialogs with the keyboard alone, narrow menu.
 
 ## Implemented, not fully verified
 
 | Function | What is missing |
 |---|---|
-| Docker installation with HTTPS | Never run: container images cannot be downloaded in the build environment. Configuration checked, parts tested outside containers |
-| Camera scanning | Typed codes tested; a real phone camera was not |
-| Phones | Chrome's phone mode only; no physical Android or iPhone |
-| Sector split, merge, boundary change, uncovered areas; boundary import; container replacement; temporary team replacement; recurring plans; incidents; green spaces; role editing; password reset | Server side tested; screens open without error but their forms were not driven by the browser test |
-| Shapefile import | Not tested. GeoJSON, KML and KMZ reading tested on small samples |
-| Map background | Blocked in the build environment; only records were seen on the map |
+| Satellite, hybrid and streets backgrounds | Blocked in the build environment: only the records were seen. Licences are not confirmed |
+| On the main map: changing a sector's or commune's shape, unloading centre, archiving a container, reuse of an earlier shape | Server side tested; not run in the browser |
+| KML, KMZ and Shapefile on the main map | Same reader as the sector screen; only GeoJSON was imported end to end. Shapefile not tested |
+| Editing on a touch screen | Layout checked at phone size; dragging was tested with a mouse only |
+| Screen readers | Not tested with a real one |
+| Docker installation with HTTPS | Never run: images cannot be downloaded in the build environment |
+| Phones and camera scanning | Chrome's phone mode only |
+| Sector split and merge, container replacement, temporary replacement, recurring plans, role editing | Server side tested; screens open without error but their forms were not run through |
 | Load | 1,000 containers registered in parallel at database level; no test with many simultaneous users |
 
 ## Not available
 
 - Live vehicle tracking: no device, no protocol, no receiving service. Positions are entered by hand and labelled so.
-- Bulk import of employees, vehicles, lamps and points from Excel.
+- Phone tracking and the Android application (phase 3). Official periodic reports (phase 5).
+- Bulk import of employees and vehicles from Excel.
 - Map background without Internet. SMS and e-mail notifications. Two-factor sign-in.
 
 ## Needed from the institution
@@ -36,6 +46,8 @@ Sign-in and forced password change · employees, teams, vehicles, accounts, fuel
 1. Official commune boundaries. None was invented; the map stays without them until import.
 2. Confirmation of the daïra of the 21 communes from the official text (shown as "to be confirmed").
 3. Real registers, a server, and a first trial team.
+4. The provider of the map background, with its licence.
+5. The official waste categories (five provisional ones are supplied) and the templates of the daily, weekly, monthly and annual reports.
 
 ## Decision to know
 

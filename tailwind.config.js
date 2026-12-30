@@ -5,9 +5,11 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Inter', 'IBM Plex Sans Arabic', 'system-ui', 'sans-serif'],
-        arabic: ['IBM Plex Sans Arabic', 'Inter', 'sans-serif'],
+        sans: ['Inter', 'IBM Plex Sans Arabic', 'Noto Sans Arabic', 'Segoe UI', 'Tahoma', 'system-ui', 'sans-serif'],
+        arabic: ['Inter', 'IBM Plex Sans Arabic', 'Noto Sans Arabic', 'Segoe UI', 'Tahoma', 'sans-serif'],
       },
+      // Values live in src/index.css: Arabic has its own.
+      fontSize: Object.fromEntries(['2xs', 'xs', 'sm', 'base', 'lg', 'xl', '2xl', '3xl'].map((s) => [s, [`var(--text-${s})`, { lineHeight: `var(--lead-${s})` }]])),
       colors: {
         ink: {
           50: '#F8FAFC',
@@ -15,7 +17,7 @@ export default {
           200: '#E2E8F0',
           300: '#CBD5E1',
           400: '#94A3B8',
-          500: '#64748B',
+          500: '#586780',
           600: '#475569',
           700: '#334155',
           800: '#1E293B',
@@ -47,6 +49,7 @@ export default {
           800: '#991B1B', 900: '#7F1D1D',
         },
       },
+      borderColor: { field: '#8391A7' },
       boxShadow: {
         'soft': '0 1px 2px 0 rgba(15,23,42,0.04), 0 1px 3px 0 rgba(15,23,42,0.06)',
         'card': '0 1px 3px rgba(15,23,42,0.06), 0 1px 2px rgba(15,23,42,0.04)',

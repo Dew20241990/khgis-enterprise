@@ -299,7 +299,7 @@ export function CrudManager<T extends object>({
                 <span className={cn('w-2 h-2 rounded-full mt-1.5 shrink-0', h.color)} />
                 <div className="flex-1">
                   <p className="text-sm font-medium text-ink-800 dark:text-ink-100">{h.action}</p>
-                  <p className="text-xs text-ink-400">
+                  <p className="text-xs text-ink-500">
                     {h.user ? `${t('ui.crud.historyBy', { user: h.user })} · ` : ''}{formatDate(locale, h.time, { dateStyle: 'medium', timeStyle: 'short' })}
                   </p>
                 </div>

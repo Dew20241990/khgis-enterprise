@@ -11,13 +11,27 @@ React 18 / TypeScript / Leaflet interface; ASP.NET Core 10 API; PostgreSQL 16 wi
 | Phase | State |
 |---|---|
 | 4. Manual waste | **Done** on 2026-12-30: migration `0004`, API, screens, tests |
-| 2. GIS | In progress |
+| 2. GIS and interface | **Done** on 2026-12-30: migration `0005`, map editor, Arabic typography, tests. Details below |
 | 3. Mobile GPS | Planned |
 | 5. Reports | Letterhead planned; contents wait for the official templates |
 
-The table below is the situation *before* these phases.
+## Phase 2 as built
 
-## Gap analysis
+**Backup.** There is no institutional database yet, so none was changed. `backend/database/tests/upgrade.sh` builds a database with older records, makes and verifies the backup, applies the new migrations, restores the backup elsewhere and compares every row. The installation does the same before each migration (service `migrate` in `deploy/compose.yaml`).
+
+| Brief | Built | Still missing |
+|---|---|---|
+| Base maps | Streets, satellite and hybrid entries kept in the database; the institution adds, hides or replaces them and records its licence | Licences are not confirmed. No provider was seen from the build environment |
+| Layers | 16 layers in four groups, with symbol, count, legend by status, search, filters, and a list of roles per layer applied by the server | |
+| Editing on the main map | Draw, reshape, move, edit details, archive, restore, delete (separate right). Commune boundaries, sectors, neighbourhoods and districts, streets, routes, collection points, black spots, containers, lighting poles, green spaces, other assets, unloading centres | Daïra and wilaya outlines are not drawn: they are the union of commune boundaries, shown when all of them exist |
+| Import and export | Trial check, then import of all or only the valid shapes; GeoJSON export of 13 kinds of record | Containers are not imported (each needs its number and state); sectors and communes keep their own import screens |
+| Traceability | Author, time and reason; earlier shapes kept and reusable; journal | |
+
+Deliberate choices: no drawing plug-in was added, the editor uses Leaflet's own markers; a record used elsewhere cannot be deleted, only archived; archiving a sector makes it inactive, archiving a container retires it.
+
+**Interface.** Fonts were requested from Google's servers, so Arabic fell back to a system font on a closed network. They are now files of the application. See [DESIGN_SYSTEM](DESIGN_SYSTEM.md).
+
+## Gap analysis before these phases
 
 | Brief | State | What exists | What is missing |
 |---|---|---|---|
