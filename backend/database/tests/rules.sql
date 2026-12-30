@@ -127,4 +127,14 @@ SELECT pg_temp.refuses('deleting an operation', $$DELETE FROM ops.interventions$
 INSERT INTO audit.log (username,action,entity,entity_id) VALUES ('one','test','x','1');
 SELECT pg_temp.refuses('rewriting the audit journal', $$UPDATE audit.log SET username='two'$$, 'AUDIT_IMMUTABLE');
 SELECT pg_temp.refuses('emptying the audit journal', $$TRUNCATE audit.log$$, 'AUDIT_IMMUTABLE');
+INSERT INTO ops.tracking_sessions (id,ref,employee_id,user_id,vehicle_id,tour_id,started_at,notice_accepted_at) SELECT pg_temp.u(200),'SUV-1',(SELECT id FROM ops.employees ORDER BY id LIMIT 1),pg_temp.u(1),(SELECT id FROM ops.vehicles ORDER BY id LIMIT 1),(SELECT id FROM ops.collection_tours ORDER BY id LIMIT 1),now(),now();
+INSERT INTO ops.tracking_points (session_id,seq,geom,recorded_at) VALUES (pg_temp.u(200),1,ST_SetSRID(ST_Point(7.1,35.4),4326),now());
+SELECT pg_temp.refuses('the same tracking point twice', $$INSERT INTO ops.tracking_points (session_id,seq,geom,recorded_at) VALUES (pg_temp.u(200),1,ST_SetSRID(ST_Point(7.2,35.4),4326),now())$$, 'tracking_points_pkey');
+SELECT pg_temp.refuses('changing a recorded position', $$UPDATE ops.tracking_points SET recorded_at=now()$$, 'TRACK_IMMUTABLE');
+SELECT pg_temp.refuses('deleting a recorded position', $$DELETE FROM ops.tracking_points$$, 'TRACK_IMMUTABLE');
+SELECT pg_temp.refuses('two active sessions for one employee', $$INSERT INTO ops.tracking_sessions (id,ref,employee_id,user_id,vehicle_id,tour_id,started_at,notice_accepted_at) SELECT pg_temp.u(201),'SUV-2',employee_id,user_id,vehicle_id,tour_id,now(),now() FROM ops.tracking_sessions$$, 'tracking_(employee|vehicle)_active');
+SELECT pg_temp.refuses('a phone presented as a vehicle device', $$INSERT INTO ops.tracking_points (session_id,seq,geom,recorded_at,source) VALUES (pg_temp.u(200),2,ST_SetSRID(ST_Point(7.1,35.4),4326),now(),'GPS_DEVICE')$$, 'check');
+SELECT pg_temp.refuses('closing by the office without a reason', $$UPDATE ops.tracking_sessions SET status='ENDED', ended_at=now(), end_reason='OFFICE', closed_by=pg_temp.u(1)$$, 'check');
+INSERT INTO ops.tracking_access (user_id,kind) VALUES (pg_temp.u(1),'LIVE');
+SELECT pg_temp.refuses('erasing the list of consultations', $$DELETE FROM ops.tracking_access$$, 'TRACK_IMMUTABLE');
 ROLLBACK;

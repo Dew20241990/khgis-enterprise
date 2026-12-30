@@ -14,7 +14,7 @@ public static partial class Errors
 {
     private static readonly Dictionary<string, string> Constraints = new()
     {
-        ["assignment_conflict"] = "ASSIGNMENT_CONFLICT", ["teams_leader_is_member"] = "LEADER_NOT_MEMBER", ["tour_vehicle_busy"] = "VEHICLE_BUSY", ["tour_driver_busy"] = "DRIVER_BUSY",
+        ["assignment_conflict"] = "ASSIGNMENT_CONFLICT", ["teams_leader_is_member"] = "LEADER_NOT_MEMBER", ["tracking_employee_active"] = "TRACK_ALREADY_ACTIVE", ["tracking_vehicle_active"] = "TRACK_ALREADY_ACTIVE", ["tour_vehicle_busy"] = "VEHICLE_BUSY", ["tour_driver_busy"] = "DRIVER_BUSY",
         ["tour_crew_complete"] = "TOUR_NOT_READY", ["tour_no_self_approval"] = "SELF_APPROVAL", ["intervention_no_self_approval"] = "SELF_APPROVAL", ["order_no_self_approval"] = "SELF_APPROVAL",
         ["tour_target_once"] = "POINT_ALREADY_RECORDED", ["interventions_client_key_key"] = "DUPLICATE_SUBMISSION", ["waste_no_self_approval"] = "SELF_APPROVAL", ["correction_no_self_approval"] = "SELF_APPROVAL", ["correction_one_pending"] = "CORRECTION_PENDING", ["evidence_same_image"] = "PHOTO_SAME",
         ["intervention_evidence_file_id_key"] = "PHOTO_SAME", ["order_duplicate_open"] = "DUPLICATE_OPEN_ORDER", ["container_in_service_is_proven"] = "LOCATION_REQUIRED", ["qr_codes_pkey"] = "QR_EXISTS",
@@ -43,14 +43,14 @@ public static partial class Errors
     public static int Status(string code) => code switch
     {
         "UNAUTHENTICATED" or "INVALID_CREDENTIALS" => 401,
-        "FORBIDDEN" or "SELF_APPROVAL" or "NOT_ASSIGNED_TEAM" or "PASSWORD_CHANGE_REQUIRED" => 403,
+        "FORBIDDEN" or "SELF_APPROVAL" or "NOT_ASSIGNED_TEAM" or "TRACK_NOT_IN_TOUR" or "PASSWORD_CHANGE_REQUIRED" => 403,
         "NOT_FOUND" => 404,
         "ACCOUNT_LOCKED" => 423,
         "TOO_MANY_REQUESTS" => 429,
         "SERVER_BUSY" or "DATABASE_UNAVAILABLE" => 503,
         "UNEXPECTED" => 500,
         "STORAGE_CONFLICT" or "STALE_RECORD" or "STALE_GEOMETRY" or "INVALID_TRANSITION" or "ALREADY_CLOSED" or "DUPLICATE_CODE" or "DUPLICATE_SUBMISSION" or "DUPLICATE_OPEN_ORDER" or "POINT_ALREADY_RECORDED"
-            or "WASTE_DUPLICATE" or "CORRECTION_PENDING" or "CORRECTION_DECIDED" or "CORRECTION_REQUIRED" or "WASTE_LOCKED" or "ASSET_IN_USE" or "RECORD_ARCHIVED" or "QR_EXISTS" or "VEHICLE_BUSY" or "DRIVER_BUSY" or "ASSIGNMENT_CONFLICT" or "VEHICLE_CONFLICT" or "EMPLOYEE_CONFLICT" or "GEOM_OVERLAP" => 409,
+            or "WASTE_DUPLICATE" or "CORRECTION_PENDING" or "CORRECTION_DECIDED" or "CORRECTION_REQUIRED" or "WASTE_LOCKED" or "TRACK_ALREADY_ACTIVE" or "ASSET_IN_USE" or "RECORD_ARCHIVED" or "QR_EXISTS" or "VEHICLE_BUSY" or "DRIVER_BUSY" or "ASSIGNMENT_CONFLICT" or "VEHICLE_CONFLICT" or "EMPLOYEE_CONFLICT" or "GEOM_OVERLAP" => 409,
         _ => 422,
     };
 

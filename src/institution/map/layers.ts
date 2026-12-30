@@ -5,16 +5,19 @@ import { isSpot } from '@/ops/domain/fields';
 import type { TranslationKey } from '@/i18n/translations';
 import { useData, useSession, type Data, type LineFeature, type AreaFeature, type Permission } from '../core/store';
 import { useL, useRef_ } from '../ui/kit';
+import { STATE_COLOR, type TrackSession } from '../tracking/model';
 import type { Shape } from './sketch';
 
-export type LayerId = 'outlines' | 'boundaries' | 'sectors' | 'neighborhoods' | 'streets' | 'routes' | 'points' | 'spots' | 'containers' | 'lighting' | 'green' | 'assets' | 'centers' | 'orders' | 'interventions' | 'vehicles';
-export interface LayerDef { id: LayerId; shape: Shape; color: string; group: 'territory' | 'network' | 'assets' | 'activity'; /** Name in the API; absent: the layer is only consulted. */ api?: string; edit?: Permission; /** Records that can be archived, restored and deleted by the common endpoints. */ common?: boolean }
+const NONE: TrackSession[] = [];
+
+export type LayerId = 'outlines' | 'boundaries' | 'sectors' | 'neighborhoods' | 'streets' | 'routes' | 'points' | 'spots' | 'containers' | 'lighting' | 'green' | 'assets' | 'centers' | 'orders' | 'interventions' | 'vehicles' | 'tracking';
+export interface LayerDef { id: LayerId; shape: Shape; color: string; group: 'territory' | 'network' | 'assets' | 'activity'; /** Name in the API; absent: the layer is only consulted. */ api?: string; edit?: Permission; /** Right needed to consult it, beyond the layer's roles. */ view?: Permission; /** Records that can be archived, restored and deleted by the common endpoints. */ common?: boolean }
 export const LAYERS: LayerDef[] = [
   { id: 'outlines', shape: 'area', color: '#334155', group: 'territory' }, { id: 'boundaries', shape: 'area', color: '#64748B', group: 'territory', api: 'communeBoundaries', edit: 'geo.import' }, { id: 'sectors', shape: 'area', color: '#063E70', group: 'territory', api: 'sectors', edit: 'sector.manage' }, { id: 'neighborhoods', shape: 'area', color: '#9333EA', group: 'territory', api: 'neighborhoods', edit: 'gis.edit', common: true },
   { id: 'streets', shape: 'line', color: '#B45309', group: 'network', api: 'streets', edit: 'gis.edit', common: true }, { id: 'routes', shape: 'line', color: '#0D9488', group: 'network', api: 'routes', edit: 'gis.edit', common: true },
   { id: 'points', shape: 'point', color: '#0A5A9C', group: 'assets', api: 'points', edit: 'point.manage', common: true }, { id: 'spots', shape: 'point', color: '#DC2626', group: 'assets', api: 'points', edit: 'point.manage', common: true }, { id: 'containers', shape: 'point', color: '#3A8BC4', group: 'assets', api: 'containers', edit: 'container.manage' }, { id: 'lighting', shape: 'point', color: '#F59E0B', group: 'assets', api: 'lighting', edit: 'asset.manage', common: true },
   { id: 'green', shape: 'area', color: '#128A34', group: 'assets', api: 'green', edit: 'asset.manage', common: true }, { id: 'assets', shape: 'point', color: '#475569', group: 'assets', api: 'assets', edit: 'gis.edit', common: true }, { id: 'centers', shape: 'point', color: '#7C2D12', group: 'assets', api: 'centers', edit: 'waste.configure' },
-  { id: 'orders', shape: 'point', color: '#E11D48', group: 'activity' }, { id: 'interventions', shape: 'point', color: '#0F172A', group: 'activity' }, { id: 'vehicles', shape: 'point', color: '#7C3AED', group: 'activity' },
+  { id: 'orders', shape: 'point', color: '#E11D48', group: 'activity' }, { id: 'interventions', shape: 'point', color: '#0F172A', group: 'activity' }, { id: 'vehicles', shape: 'point', color: '#7C3AED', group: 'activity' }, { id: 'tracking', shape: 'point', color: '#128A34', group: 'activity', view: 'tracking.live' },
 ];
 export const def = (id: LayerId): LayerDef => LAYERS.find((x) => x.id === id)!;
 export interface Feature {
@@ -31,11 +34,11 @@ const boxOf = (g: Geometry): Feature['box'] => {
 };
 /** Layers this account may see: the server applies the same rule to the data itself. */
 export function useLayerAccess(): (id: LayerId) => boolean {
-  const list = useSession((s) => s.data.mapLayers); const roles = useSession((s) => s.user?.roles);
-  return useMemo(() => (id) => { const r = list.find((x) => x.id === id)?.roles; return !r || !!roles?.some((x) => x === 'SYSTEM_ADMIN' || r.includes(x)); }, [list, roles]);
+  const list = useSession((s) => s.data.mapLayers); const roles = useSession((s) => s.user?.roles); const perms = useSession((s) => s.user?.permissions);
+  return useMemo(() => (id) => { const v = def(id).view; if (v && !perms?.includes(v)) return false; const r = list.find((x) => x.id === id)?.roles; return !r || !!roles?.some((x) => x === 'SYSTEM_ADMIN' || r.includes(x)); }, [list, roles, perms]);
 }
 /** Every record with a position or a shape, in one form the map can draw, search and edit. */
-export function useFeatures(): Feature[] {
+export function useFeatures(phones: TrackSession[] = NONE): Feature[] {
   const l = useL(); const s = useData(); const ref = useRef_();
   return useMemo(() => {
     const out: Feature[] = [];
@@ -60,6 +63,7 @@ export function useFeatures(): Feature[] {
     for (const x of s.interventions) if (x.status === 'VERIFIED') add('interventions', x, point(x.location as { lat: number | null; lng: number | null }), { code: x.ref, title: x.ref, status: ['interventionStatus', x.status], facts: [f('of.opType', l.e('opType', x.opType)), f('of.date', l.time(x.performedAt)), src(x.location.source)], to: '/evidence' });
     const last = new Map(s.vehicleLocations.map((x) => [x.vehicleId, x]));
     for (const v of s.vehicles) { const p = last.get(v.id); if (p) add('vehicles', v, point(p), { title: v.registration, status: ['vehicleStatus', v.status], facts: [src(p.source), f('m.recordedAt', l.time(p.recordedAt))], to: '/fleet' }); }
+    for (const x of phones) if (x.last && x.status === 'ACTIVE') add('tracking', x, point(x.last), { code: x.vehicleCode, title: `${x.vehicleCode} · ${x.registration}`, color: STATE_COLOR[x.state], status: ['trackState', x.state], facts: [f('of.driverId', l.name({ nameAr: x.employeeAr, nameFr: x.employeeFr })), f('tr.tour', x.tourRef), f('tr.lastPoint', l.time(x.last.recordedAt)), src('MOBILE_GPS')], to: '/tracking' });
     return out;
-  }, [s, l, ref]);
+  }, [s, l, ref, phones]);
 }

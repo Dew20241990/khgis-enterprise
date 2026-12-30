@@ -5,7 +5,7 @@ import type { TranslationKey } from '@/i18n/translations';
 import { loadAudit } from '../core/store';
 import { Btn, useL } from '../ui/kit';
 
-const ENTITY: Record<string, string> = { sector_assignments: 'assignments', collection_points: 'points', lighting_assets: 'lighting', green_spaces: 'green', qr_codes: 'qrCodes', collection_tours: 'tours', waste_records: 'waste', weighbridge_records: 'waste', waste_corrections: 'wasteCorrections', waste_categories: 'wasteCategories', unloading_centers: 'centers', work_orders: 'workOrders', maintenance_plans: 'plans', gps_devices: 'gpsDevices', vehicle_positions: 'vehicleLocations', fuel_records: 'fuel', commune_boundaries: 'communeBoundaries', map_assets: 'assets', map_layers: 'mapLayers', map_providers: 'mapProviders' };
+const ENTITY: Record<string, string> = { sector_assignments: 'assignments', collection_points: 'points', lighting_assets: 'lighting', green_spaces: 'green', qr_codes: 'qrCodes', collection_tours: 'tours', waste_records: 'waste', weighbridge_records: 'waste', waste_corrections: 'wasteCorrections', waste_categories: 'wasteCategories', unloading_centers: 'centers', work_orders: 'workOrders', maintenance_plans: 'plans', gps_devices: 'gpsDevices', vehicle_positions: 'vehicleLocations', fuel_records: 'fuel', commune_boundaries: 'communeBoundaries', map_assets: 'assets', tracking_sessions: 'trackingSessions', map_layers: 'mapLayers', map_providers: 'mapProviders' };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-/;
 const GROUPS = ['containerStatus', 'tourStatus', 'orderStatus', 'interventionStatus', 'vehicleStatus', 'activeStatus', 'condition', 'spotState', 'gpsStatus', 'membership', 'locationSource', 'quantityKind', 'wasteStatus', 'correctionStatus', 'poleCondition'];
 export default function Journal() {

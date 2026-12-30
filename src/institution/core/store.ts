@@ -7,7 +7,7 @@ import { ApiError, api, isNetwork, refreshSession, setConnection, setToken, useC
 import { device } from './localdb';
 
 export type Permission = 'ops.view' | 'report.view' | 'audit.view' | 'user.manage' | 'geo.import' | 'sector.manage' | 'team.manage' | 'assignment.manage' | 'point.manage' | 'container.manage' | 'container.deploy' | 'asset.manage'
-  | 'tour.manage' | 'tour.operate' | 'waste.record' | 'waste.approve' | 'waste.configure' | 'gis.edit' | 'gis.delete' | 'gis.configure' | 'gis.export' | 'field.submit' | 'field.verify' | 'order.report' | 'order.manage' | 'order.execute' | 'order.verify' | 'fleet.manage' | 'gps.manage' | 'data.admin';
+  | 'tour.manage' | 'tour.operate' | 'waste.record' | 'waste.approve' | 'waste.configure' | 'gis.edit' | 'gis.delete' | 'gis.configure' | 'gis.export' | 'field.submit' | 'field.verify' | 'order.report' | 'order.manage' | 'order.execute' | 'order.verify' | 'fleet.manage' | 'gps.manage' | 'data.admin' | 'tracking.record' | 'tracking.live' | 'tracking.history' | 'tracking.close';
 export interface CommuneRow { id: string; dairaId: string; nameAr: string; nameFr: string; dairaAr: string; dairaFr: string; membershipStatus: 'PENDING' | 'CONFIRMED'; membershipSource: string }
 export interface UserRow { id: string; username: string; displayName: string; isActive: boolean; mustChangePassword: boolean; lockedUntil: string | null; lastLoginAt: string | null; roles: string[] }
 export interface RoleRow { code: string; nameAr: string; nameFr: string; nameEn: string; permissions: string[] }

@@ -16,6 +16,7 @@ import { ImportDialog } from '../map/ImportDialog';
 import { def, LAYERS, plain, useFeatures, useLayerAccess, type Feature, type LayerId } from '../map/layers';
 import { complete, empty, fromGeometry, LEAST, toGeometry, useSketch, without, type Shape } from '../map/sketch';
 import { SketchLayer } from '../map/SketchLayer';
+import { useLive } from '../tracking/model';
 import { Form, type Field, type Values } from '../ui/Form';
 import { AreaShape, BaseMap, rings } from '../ui/Map';
 import { Btn, Facts, Pill, useAct, useL, useRef_ } from '../ui/kit';
@@ -29,7 +30,7 @@ const useWide = () => useSyncExternalStore((f) => { const m = window.matchMedia(
 
 export default function MapPage() {
   const l = useL(); const s = useData(); const ref = useRef_(); const { act, busy } = useAct(); const allowed = useLayerAccess(); const perms = useSession((x) => x.user?.permissions); const can = useCallback((p?: Permission) => !!p && !!perms?.includes(p), [perms]);
-  const all = useFeatures(); const [on, setOn] = useState<Set<LayerId>>(() => new Set((s.mapLayers.length ? s.mapLayers.filter((x) => x.shown).map((x) => x.id as LayerId) : LAYERS.map((x) => x.id)))); const [base, setBase] = useState(() => remember.get('oures.basemap') ?? undefined);
+  const [on, setOn] = useState<Set<LayerId>>(() => new Set<LayerId>(s.mapLayers.length ? [...s.mapLayers.filter((x) => x.shown).map((x) => x.id as LayerId), 'tracking'] : LAYERS.map((x) => x.id))); const [base, setBase] = useState(() => remember.get('oures.basemap') ?? undefined); const phones = useLive(on.has('tracking') && allowed('tracking')); const all = useFeatures(phones.sessions);
   const [commune, setCommune] = useState(''); const [sector, setSector] = useState(''); const [status, setStatus] = useState(''); const [text, setText] = useState(''); const [archived, setArchived] = useState(false); const [panel, setPanel] = useState(() => window.innerWidth >= 1280); const [picked, setPicked] = useState<string | null>(null); const [goTo, setGoTo] = useState<{ box: Feature['box']; n: number } | null>(null);
   const [editing, setEditing] = useState(false); const [job, setJob] = useState<Job>(null); const [ask, setAsk] = useState<Ask>(null); const [corner, setCorner] = useState<[number, number] | null>(null); const [overlap, setOverlap] = useState<{ message: string; retry: () => Promise<unknown> } | null>(null); const [cursor, setCursor] = useState<[number, number] | null>(null); const sketch = useSketch(); const wide = useWide();
   const visible = LAYERS.filter((x) => allowed(x.id)); const editable = visible.filter((x) => can(x.edit)); const mayEdit = editable.length > 0; const feature = all.find((f) => `${f.layer}:${f.id}` === picked) ?? null; const query = plain(text);

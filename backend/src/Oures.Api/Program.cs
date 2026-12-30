@@ -84,7 +84,7 @@ app.MapGet("/health/ready", (Db db, FileStore files) =>
 }).AllowAnonymous();
 
 var api = app.MapGroup("/api/v1");
-AuthModule.Map(api); ReadModule.Map(api); PeopleModule.Map(api); GeographyModule.Map(api); AssetModule.Map(api); TourModule.Map(api); ContainerModule.Map(api); FieldModule.Map(api); OrderModule.Map(api); FleetModule.Map(api); WasteModule.Map(api); MapModule.Map(api);
+AuthModule.Map(api); ReadModule.Map(api); PeopleModule.Map(api); GeographyModule.Map(api); AssetModule.Map(api); TourModule.Map(api); ContainerModule.Map(api); FieldModule.Map(api); OrderModule.Map(api); FleetModule.Map(api); WasteModule.Map(api); MapModule.Map(api); TrackingModule.Map(api);
 app.Map("/api/{**rest}", () => { throw new OpsException("NOT_FOUND"); }).AllowAnonymous();
 if (Directory.Exists(web)) app.MapFallback(async c => { c.Response.ContentType = "text/html; charset=utf-8"; c.Response.Headers.CacheControl = "no-cache"; await c.Response.SendFileAsync(Path.GetFullPath(Path.Combine(web, "index.html"))); }).AllowAnonymous();
 app.Run();

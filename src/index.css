@@ -194,7 +194,8 @@ html.dark .leaflet-control-zoom a {
 }
 
 /* Handles of a shape being edited on the map */
-.sketch-vertex, .sketch-middle, .sketch-mover, .sketch-pin { position: absolute; inset: 0; margin: auto; border-radius: 9999px; cursor: grab; }
+.sketch-vertex, .sketch-middle, .sketch-mover, .track-stop { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 9999px; background: #0f172a; color: #fff; border: 2px solid #fff; font: 600 12px/1 Inter, sans-serif; box-shadow: 0 1px 4px rgb(0 0 0 / 0.4); }
+.sketch-pin { position: absolute; inset: 0; margin: auto; border-radius: 9999px; cursor: grab; }
 .sketch-vertex { width: 14px; height: 14px; background: #fcd34d; border: 2px solid #92400e; }
 .sketch-vertex.picked { width: 18px; height: 18px; background: #dc2626; border-color: #fff; box-shadow: 0 0 0 2px #dc2626; }
 .sketch-middle { width: 10px; height: 10px; background: #fff; border: 2px solid #d97706; opacity: 0.85; }

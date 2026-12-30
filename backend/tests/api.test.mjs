@@ -350,3 +350,53 @@ describe('work orders, lighting, green spaces and fleet', () => {
   });
   test('fuel with a coherent odometer', async () => { const f = { vehicleId: F.truck.id, liters: 80 }; await C.mech.post('/fuel', { ...f, date: day(-2), odometerKm: 1000 }); await C.mech.refused('ODOMETER_ORDER', 'POST', '/fuel', { ...f, date: day(), odometerKm: 900 }); await C.mech.refused('INVALID_VALUE', 'POST', '/fuel', { ...f, liters: -1, date: day() }); });
 });
+
+describe('phone tracking', () => {
+  const T = {}; const iso = (s) => new Date(Date.now() + s * 1000).toISOString();
+  const fix = (seq, s, lat, lng, x = {}) => ({ seq, lat, lng, accuracyM: 8, speedMs: 4, headingDeg: 90, recordedAt: iso(s), ...x });
+  const start = (x = {}) => ({ id: randomUUID(), vehicleId: T.truck.id, tourId: T.tour.id, startedAt: iso(-600), noticeAcceptedAt: iso(-600), device: 'test phone', appVersion: '1.0', ...x });
+  const post = (id, points, pending = 0) => C.wheel.post(`/tracking/sessions/${id}/points`, { points, pending });
+  test('a driver sees only their own tours and vehicle', async () => {
+    for (const [u, r] of [['wheel', 'DRIVER'], ['wheel2', 'DRIVER'], ['fleet', 'FLEET_MANAGER']]) { await admin.post('/users', { username: u, displayName: u, password: 'Temp-' + PW, roles: [r] }); C[u] = new Client(); await C[u].login(u, 'Temp-' + PW); C[u].token = (await C[u].post('/auth/password', { currentPassword: 'Temp-' + PW, newPassword: PW })).accessToken; }
+    T.driver = await admin.post('/employees', { nameAr: 'سائق التتبع', function: 'driver', username: 'wheel' }); T.driver2 = await admin.post('/employees', { nameAr: 'سائق آخر', function: 'driver', username: 'wheel2' });
+    T.team = await C.planner.post('/teams', { nameAr: 'فرقة التتبع', activity: 'cleanliness', memberIds: [T.driver.id], leaderId: T.driver.id }); T.truck = await C.planner.post('/vehicles', { registration: '00077-120-40', type: 'compactor' });
+    T.tour = await C.planner.post('/tours', { date: day(), sectorId: F.sector.id, plannedDeparture: '05:10' }); await C.wheel.refused('TRACK_VEHICLE_MISMATCH', 'POST', '/tracking/sessions', start()).catch(async () => C.wheel.refused('TRACK_TOUR_NOT_OPEN', 'POST', '/tracking/sessions', start()));
+    await C.planner.post(`/tours/${T.tour.id}/assign`, { vehicleId: T.truck.id, driverId: T.driver.id, teamId: T.team.id, leaderId: T.driver.id, memberIds: [T.driver.id] });
+    const o = await C.wheel.get('/tracking/options'); assert.deepEqual([o.active, o.vehicles.length, o.vehicles[0].id, o.vehicles[0].tours[0].id], [null, 1, T.truck.id, T.tour.id]); assert.equal((await C.wheel2.get('/tracking/options')).vehicles.length, 0);
+  });
+  test('a session starts only with notice, own tour and its vehicle; a repeated start is the same session', async () => {
+    await C.wheel.refused('TRACK_NOTICE_REQUIRED', 'POST', '/tracking/sessions', start({ noticeAcceptedAt: null })); await C.wheel.refused('TRACK_VEHICLE_MISMATCH', 'POST', '/tracking/sessions', start({ vehicleId: F.truck2.id })); await C.wheel.refused('TRACK_CLOCK', 'POST', '/tracking/sessions', start({ startedAt: iso(-7200) }));
+    await C.wheel2.refused('TRACK_NOT_IN_TOUR', 'POST', '/tracking/sessions', start()); await C.fleet.refused('FORBIDDEN', 'POST', '/tracking/sessions', start());
+    const b = start(); T.s = await C.wheel.post('/tracking/sessions', b); assert.deepEqual([T.s.state, T.s.source, T.s.vehicleId, T.s.tourId, T.s.employeeId], ['ACTIVE', 'MOBILE_GPS', T.truck.id, T.tour.id, T.driver.id]); assert.equal((await C.wheel.post('/tracking/sessions', b)).ref, T.s.ref);
+    await C.wheel.refused('TRACK_ALREADY_ACTIVE', 'POST', '/tracking/sessions', start()); assert.equal((await C.wheel.get('/tracking/options')).active.id, T.s.id);
+  });
+  test('points keep the time of the phone; repeated ones change nothing; refused ones are named', async () => {
+    const a = [fix(1, -590, 35.42, 7.14), fix(2, -580, 35.4205, 7.14), fix(3, -570, 35.421, 7.14)]; assert.deepEqual(await post(T.s.id, a, 4), { accepted: 3, duplicates: 0, refused: [], status: 'ACTIVE', endedAt: null });
+    const r = await post(T.s.id, [...a, { ...a[0], lat: 1 }, fix(4, -560, 35.4215, 7.14), fix(5, 3600, 35.42, 7.14), fix(6, -5000, 35.42, 7.14), fix(7, -555, 0, 0), fix(8, -555, 95, 7)]); assert.deepEqual([r.accepted, r.duplicates, r.refused.map((x) => `${x.seq}:${x.code}`)], [1, 3, ['5:TRACK_TIME_FUTURE', '6:TRACK_OUTSIDE_SESSION', '7:LOCATION_INVALID', '8:LOCATION_INVALID']]);
+    assert.equal(sql(`SELECT count(*) || ':' || (to_char(min(recorded_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') = '${a[0].recordedAt}') || ':' || min(ST_Y(geom)) || ':' || min(source) FROM ops.tracking_points WHERE session_id = '${T.s.id}'`), '4:true:35.42:MOBILE_GPS');
+    await C.wheel2.refused('NOT_FOUND', 'POST', `/tracking/sessions/${T.s.id}/points`, { points: [], pending: 0 }); await C.wheel.refused('BATCH_SIZE', 'POST', `/tracking/sessions/${T.s.id}/points`, { points: Array.from({ length: 501 }, (_, i) => fix(i + 1, -500, 35, 7)), pending: 0 });
+  });
+  test('late points of an offline period do not replace a newer position', async () => {
+    await post(T.s.id, [fix(20, -100, 35.43, 7.15)], 2); await post(T.s.id, [fix(19, -110, 35.429, 7.149)], 1); const s = (await C.fleet.get('/tracking/live')).find((x) => x.id === T.s.id); assert.deepEqual([s.last.lat, s.last.lng, s.received, s.pending, s.state, s.registration], [35.43, 7.15, 6, 1, 'ACTIVE', '00077-120-40']);
+    sql(`UPDATE ops.tracking_sessions SET last_contact_at = now() - interval '10 minutes' WHERE id = '${T.s.id}'`); assert.equal((await C.fleet.get('/tracking/live')).find((x) => x.id === T.s.id).state, 'OFFLINE');
+  });
+  test('the end is accepted before the last points, which then complete the session', async () => {
+    let s = await C.wheel.post(`/tracking/sessions/${T.s.id}/end`, { endedAt: iso(-20), expected: 8 }); assert.deepEqual([s.state, s.pending, s.endReason], ['SYNC_PENDING', 2, 'USER']);
+    const r = await post(T.s.id, [fix(21, -60, 35.4305, 7.1505), fix(22, -30, 35.431, 7.151), fix(23, -5, 35.44, 7.16)]); assert.deepEqual([r.accepted, r.status, r.refused[0].code], [2, 'ENDED', 'TRACK_OUTSIDE_SESSION']); s = await C.wheel.post(`/tracking/sessions/${T.s.id}/end`, { expected: 8 }); assert.deepEqual([s.state, s.pending], ['COMPLETED', 0]);
+  });
+  test('the route, its interruptions, stops and distance are read by those allowed, and each reading is recorded', async () => {
+    const r = await C.fleet.get(`/tracking/sessions/${T.s.id}`); assert.equal(r.track.points.length, 8); assert.equal(r.track.gaps.length, 1); assert.ok(r.track.distanceM > 300 && r.track.distanceM < 520, `${r.track.distanceM}`); assert.deepEqual(r.track.points.map((p) => p.seq), [1, 2, 3, 4, 19, 20, 21, 22]);
+    assert.equal((await C.wheel.get(`/tracking/sessions/${T.s.id}`)).session.ref, T.s.ref); assert.equal((await C.wheel.get('/tracking/mine')).length, 1); await C.wheel2.refused('FORBIDDEN', 'GET', `/tracking/sessions/${T.s.id}`); await C.supervisor.refused('FORBIDDEN', 'GET', `/tracking/sessions/${T.s.id}`); await C.worker.refused('FORBIDDEN', 'GET', '/tracking/live'); await C.gis.refused('FORBIDDEN', 'GET', '/tracking/sessions'); await C.wheel.refused('FORBIDDEN', 'GET', '/tracking/sessions');
+    for (const [q, n] of [[`from=${day()}&to=${day()}`, 1], [`from=${day(1)}`, 0], [`vehicleId=${T.truck.id}&state=COMPLETED`, 1], [`vehicleId=${F.truck2.id}`, 0], [`employeeId=${T.driver.id}&tourId=${T.tour.id}`, 1], ['state=OFFLINE', 0]]) assert.equal((await C.fleet.get(`/tracking/sessions?${q}`)).length, n, q); await C.fleet.refused('INVALID_VALUE', 'GET', '/tracking/sessions?state=x');
+    await C.fleet.get(`/tracking/sessions/${T.s.id}/export`); const log = (await admin.get('/tracking/access')).filter((x) => x.user === 'fleet'); assert.equal(log.filter((x) => x.kind === 'LIVE').length, 1); assert.deepEqual(log.slice(0, 1).map((x) => [x.kind, x.ref]), [['EXPORT', T.s.ref]]); assert.ok(log.some((x) => x.kind === 'TRACK' && x.ref === T.s.ref)); await C.fleet.refused('FORBIDDEN', 'GET', '/tracking/access');
+  });
+  test('stops are found, named after the collection point beside them', async () => {
+    const p = await C.planner.post('/points', { nameAr: 'نقطة التوقف', type: 'public_point', communeId: 'khenchela', lat: 35.4301, lng: 7.1501, locationSource: 'MANUAL' }); const s = await C.wheel.post('/tracking/sessions', start({ startedAt: iso(-800) }));
+    await post(s.id, [fix(1, -790, 35.425, 7.145), ...Array.from({ length: 13 }, (_, i) => fix(i + 2, -760 + i * 20, 35.43 + (i % 3) * 5e-5, 7.15 + (i % 2) * 5e-5)), fix(15, -480, 35.434, 7.154)]); const t = (await C.fleet.get(`/tracking/sessions/${s.id}`)).track; assert.equal(t.stops.length, 1); assert.deepEqual([t.stops[0].seconds, t.stops[0].point.code, t.gaps.length], [240, p.code, 0]); T.s2 = s;
+  });
+  test('the office can close a forgotten session with a reason; the phone learns it and cannot add later points', async () => {
+    await C.supervisor.refused('FORBIDDEN', 'POST', `/tracking/sessions/${T.s2.id}/close`, { reason: 'x' }); await C.fleet.refused('REASON_REQUIRED', 'POST', `/tracking/sessions/${T.s2.id}/close`, { reason: ' ' }); const s = await C.fleet.post(`/tracking/sessions/${T.s2.id}/close`, { reason: 'phone lost' }); assert.deepEqual([s.status, s.endReason, s.closeNote], ['ENDED', 'OFFICE', 'phone lost']);
+    const r = await post(T.s2.id, [fix(16, -470, 35.434, 7.155), fix(17, 60, 35.434, 7.155)]); assert.deepEqual([r.status, r.accepted, r.refused[0].code], ['ENDED', 1, 'TRACK_OUTSIDE_SESSION']); assert.equal((await C.wheel.post(`/tracking/sessions/${T.s2.id}/end`, { expected: 16 })).state, 'COMPLETED');
+  });
+  test('tracking never makes a vehicle device "connected" and never enters the typed positions', async () => { assert.equal((await list(admin, 'vehicles')).find((v) => v.id === T.truck.id).gpsStatus, 'NOT_INSTALLED'); assert.ok(!(await list(admin, 'vehicleLocations')).some((x) => x.vehicleId === T.truck.id)); });
+});

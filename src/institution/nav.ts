@@ -1,11 +1,11 @@
-import { Activity, AlertTriangle, BarChart3, ClipboardCheck, ClipboardList, Fuel, Layers, LayoutDashboard, Lightbulb, Map, MapPinned, PackageOpen, Route, Scale, ScrollText, Smartphone, Trees, Truck, Users, UsersRound, Wrench, Trash2, Landmark, KeyRound, type LucideIcon } from 'lucide-react';
+import { Activity, AlertTriangle, BarChart3, ClipboardCheck, ClipboardList, Fuel, Layers, LayoutDashboard, Lightbulb, Map, MapPinned, Navigation, PackageOpen, Route, Scale, ScrollText, Smartphone, Trees, Truck, Users, UsersRound, Wrench, Trash2, Landmark, KeyRound, type LucideIcon } from 'lucide-react';
 import type { TranslationKey } from '@/i18n/translations';
 import type { Permission } from './core/store';
 
 export interface NavItem { to: string; label: TranslationKey; icon: LucideIcon; needs: Permission }
 export const NAV: { label: TranslationKey; items: NavItem[] }[] = [
   { label: 'n.command', items: [
-    { to: '/', label: 'n.dashboard', icon: LayoutDashboard, needs: 'ops.view' }, { to: '/map', label: 'n.map', icon: Map, needs: 'ops.view' }, { to: '/alerts', label: 'n.alerts', icon: AlertTriangle, needs: 'ops.view' }, { to: '/field', label: 'n.field', icon: Smartphone, needs: 'field.submit' }] },
+    { to: '/', label: 'n.dashboard', icon: LayoutDashboard, needs: 'ops.view' }, { to: '/map', label: 'n.map', icon: Map, needs: 'ops.view' }, { to: '/alerts', label: 'n.alerts', icon: AlertTriangle, needs: 'ops.view' }, { to: '/tracking', label: 'n.tracking', icon: Navigation, needs: 'tracking.live' }, { to: '/field', label: 'n.field', icon: Smartphone, needs: 'field.submit' }] },
   { label: 'n.cleanliness', items: [
     { to: '/tours', label: 'n.tours', icon: Route, needs: 'ops.view' }, { to: '/waste', label: 'n.waste', icon: Scale, needs: 'ops.view' }, { to: '/points', label: 'n.points', icon: MapPinned, needs: 'ops.view' }, { to: '/containers', label: 'n.containers', icon: Trash2, needs: 'ops.view' }] },
   { label: 'n.assets', items: [{ to: '/lighting', label: 'n.lighting', icon: Lightbulb, needs: 'ops.view' }, { to: '/green', label: 'n.green', icon: Trees, needs: 'ops.view' }] },

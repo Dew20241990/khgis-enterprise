@@ -63,7 +63,7 @@ export function useAct() {
 const TONES: Record<string, BadgeTone> = {
   ACTIVE: 'success', INSTALLED: 'success', OPERATIONAL: 'success', AVAILABLE: 'success', VERIFIED: 'success', CLOSED: 'neutral', RESOLVED: 'success', GOOD: 'success', CONNECTED: 'success', CONFIRMED: 'success', DONE: 'success',
   APPROVED: 'success', RECORDED: 'warning', VOID: 'neutral',
-  IN_PROGRESS: 'warning', MAINTENANCE: 'warning', SUBMITTED: 'warning', COMPLETED: 'warning', PENDING: 'warning', PENDING_CONNECTION: 'warning', FAIR: 'warning', PARTIAL: 'warning', UNDER_MAINTENANCE: 'warning',
+  OFFLINE: 'neutral', SYNC_PENDING: 'warning', IN_PROGRESS: 'warning', MAINTENANCE: 'warning', SUBMITTED: 'warning', COMPLETED: 'warning', PENDING: 'warning', PENDING_CONNECTION: 'warning', FAIR: 'warning', PARTIAL: 'warning', UNDER_MAINTENANCE: 'warning',
   FAULTY: 'danger', DAMAGED: 'danger', MISSING: 'danger', OPEN: 'danger', REJECTED: 'danger', OUT_OF_SERVICE: 'danger', POOR: 'danger', critical: 'danger', REFUSED: 'danger', NOT_DONE: 'danger', INACCESSIBLE: 'danger', DISCONNECTED: 'danger',
   high: 'warning', medium: 'info', ASSIGNED: 'info', ORDERED: 'info', VALIDATED: 'info', PLANNED: 'info', REPORTED: 'info', DISTRIBUTED: 'info', READY_FOR_DISTRIBUTION: 'info', QR_GENERATED: 'info', DEVICE_INSTALLED: 'info',
 };
