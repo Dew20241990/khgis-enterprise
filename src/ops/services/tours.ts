@@ -99,25 +99,14 @@ export const addTourException = (db: OpsDb, id: string, e: { type: TourException
     return tx.update('tours', id, { exceptions: [...t.exceptions, entry], vehicleId: e.replacementVehicleId ?? t.vehicleId }, 'exception');
   });
 
-export interface WasteInput { kind: QuantityKind; quantity?: number; unit?: 't' | 'm3'; grossT?: number | null; tareT?: number | null; weighbridgeRef?: string; destination: string; at?: string; photoId?: string | null }
+export interface WasteInput { kind?: QuantityKind; quantity: number; unit?: 'kg' | 't'; destination: string; at?: string; photoId?: string | null }
 export const recordWaste = (db: OpsDb, tourId: string, i: WasteInput): Promise<WasteRecord> => db.run('waste.record', (tx) => {
   const t = tx.must('tours', tourId);
   if (t.status !== 'IN_PROGRESS' && t.status !== 'COMPLETED') fail('INVALID_TRANSITION', { from: t.status, to: 'IN_PROGRESS' });
-  const destination = requireText(i.destination, 'REQUIRED');
-  let { quantity } = i;
-  const ref = i.weighbridgeRef?.trim() ?? '';
-  const gross = i.grossT ?? null; const tare = i.tareT ?? null;
-  if (i.kind === 'WEIGHBRIDGE') {
-    // A weighbridge quantity is always the difference between two weighings on a numbered ticket.
-    if (!ref || gross === null || tare === null || !(gross > tare) || tare <= 0) fail('WEIGHBRIDGE_DATA');
-    if (tx.all('waste').some((w) => w.kind === 'WEIGHBRIDGE' && w.weighbridgeRef.toLowerCase() === ref.toLowerCase() && w.destination === destination)) fail('WEIGHBRIDGE_DUPLICATE', { ref });
-    quantity = Math.round((gross - tare) * 1000) / 1000;
-  }
-  if (typeof quantity !== 'number' || !Number.isFinite(quantity) || quantity <= 0 || quantity > 100) fail('QUANTITY_INVALID');
-  return tx.insert('waste', {
-    tourId, kind: i.kind, quantity, unit: i.kind === 'WEIGHBRIDGE' ? 't' : (i.unit ?? 't'), grossT: i.kind === 'WEIGHBRIDGE' ? gross : null, tareT: i.kind === 'WEIGHBRIDGE' ? tare : null,
-    weighbridgeRef: i.kind === 'WEIGHBRIDGE' ? ref : '', destination, at: i.at ?? tx.now, photoId: i.photoId ?? null,
-  }, 'unload');
+  if (i.kind && i.kind !== 'MANUAL') fail('WEIGHBRIDGE_DISABLED');
+  const destination = requireText(i.destination, 'REQUIRED'); const unit = i.unit ?? 't';
+  if (!Number.isFinite(i.quantity) || i.quantity <= 0 || i.quantity > (unit === 'kg' ? 100_000 : 100)) fail('QUANTITY_INVALID');
+  return tx.insert('waste', { tourId, kind: 'MANUAL', quantity: i.quantity, unit, quantityKg: unit === 'kg' ? i.quantity : i.quantity * 1000, grossT: null, tareT: null, weighbridgeRef: '', destination, at: i.at ?? tx.now, photoId: i.photoId ?? null }, 'unload');
 });
 
 export const completeTour = (db: OpsDb, id: string): Promise<CollectionTour> => db.run('tour.operate', (tx) => {

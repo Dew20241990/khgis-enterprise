@@ -25,7 +25,7 @@ export function useL() {
     return {
       t, locale, error,
       e: (group: string, code: string | null | undefined): string => (code ? has(`oe.${group}.${code}`) ?? code : '—'),
-      name: (r: { nameAr?: string; nameFr?: string } | null | undefined): string => (r ? (locale === 'ar' ? r.nameAr || r.nameFr : r.nameFr || r.nameAr) ?? '' : '—'),
+      name: (r: { nameAr?: string; nameFr?: string; nameEn?: string } | null | undefined): string => (r ? { ar: r.nameAr || r.nameFr, fr: r.nameFr || r.nameAr, en: r.nameEn || r.nameFr || r.nameAr }[locale] ?? '' : '—'),
       list: (items: string[]): string => items.join(t('c.listSeparator')),
       date: (v: string | null | undefined): string => (v ? formatDate(locale, v.length === 10 ? `${v}T12:00:00` : v) : '—'),
       time: (v: string | null | undefined): string => (v ? formatDate(locale, v, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—'),
@@ -60,6 +60,7 @@ export function useAct() {
 
 const TONES: Record<string, BadgeTone> = {
   ACTIVE: 'success', INSTALLED: 'success', OPERATIONAL: 'success', AVAILABLE: 'success', VERIFIED: 'success', CLOSED: 'neutral', RESOLVED: 'success', GOOD: 'success', CONNECTED: 'success', CONFIRMED: 'success', DONE: 'success',
+  APPROVED: 'success', RECORDED: 'warning', VOID: 'neutral',
   IN_PROGRESS: 'warning', MAINTENANCE: 'warning', SUBMITTED: 'warning', COMPLETED: 'warning', PENDING: 'warning', PENDING_CONNECTION: 'warning', FAIR: 'warning', PARTIAL: 'warning', UNDER_MAINTENANCE: 'warning',
   FAULTY: 'danger', DAMAGED: 'danger', MISSING: 'danger', OPEN: 'danger', REJECTED: 'danger', OUT_OF_SERVICE: 'danger', POOR: 'danger', critical: 'danger', REFUSED: 'danger', NOT_DONE: 'danger', INACCESSIBLE: 'danger', DISCONNECTED: 'danger',
   high: 'warning', medium: 'info', ASSIGNED: 'info', ORDERED: 'info', VALIDATED: 'info', PLANNED: 'info', REPORTED: 'info', DISTRIBUTED: 'info', READY_FOR_DISTRIBUTION: 'info', QR_GENERATED: 'info', DEVICE_INSTALLED: 'info',

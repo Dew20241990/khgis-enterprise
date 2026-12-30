@@ -47,12 +47,13 @@ const account = async (user, person, role) => { await go('users'); await press(/
 p = await open(); const office = p;
 await step('administrator must replace the temporary password', () => login('admin', 'First-pass-2026', 'Operations-2026!'));
 await step('people, teams, truck', async () => {
-  for (const [a, f] of [['Driver One', 'Driver'], ['Leader One', 'Team leader'], ['Elec One', 'Electrician'], ['Control One', 'Supervisor']]) await add('people', { 'Arabic name': a, 'French name': a, Function: f });
+  for (const [a, f] of [['Driver One', 'Driver'], ['Leader One', 'Team leader'], ['Elec One', 'Electrician'], ['Control One', 'Supervisor'], ['Entry One', 'Other'], ['Waste Boss', 'Other']]) await add('people', { 'Arabic name': a, 'French name': a, Function: f });
   await add('people', { 'Arabic name': 'Collection A', Activity: 'Cleanliness' }, ['Driver One', 'Leader One'], { Leader: 'Leader One' }, /^Teams/);
   await add('people', { 'Arabic name': 'Lighting A', Activity: 'Public lighting' }, ['Elec One'], { Leader: 'Elec One' }, /^Teams/);
   await add('fleet', { Registration: 'TEST-0001-40', Type: 'Compactor', Capacity: '10', Driver: 'Driver One' });
 });
-await step('accounts linked to employees', async () => { await account('driver1', 'Driver One', /^Driver/); await account('control1', 'Control One', /supervisor/i); await account('elec1', 'Elec One', 'Field worker'); });
+await step('accounts linked to employees', async () => { await account('driver1', 'Driver One', /^Driver/); await account('control1', 'Control One', /supervisor/i); await account('elec1', 'Elec One', 'Field worker'); await account('entry1', 'Entry One', 'Data entry officer'); await account('boss1', 'Waste Boss', 'Waste management manager'); });
+await step('unloading centre configured', async () => { await go('waste'); await press(/^Unloading centres/); await press(/New centre/); await fill({ 'Arabic name': 'CET test', Commune: 'Khenchela' }); await save(); await closed(); await has('CTR-001'); });
 await step('sector drawn on the map', async () => {
   await go('sectors'); await press(/Draw a sector/); await p.waitForTimeout(400); const m = await p.locator('.leaflet-container').boundingBox();
   for (const [x, y] of [[0.3, 0.3], [0.7, 0.3], [0.7, 0.7], [0.3, 0.7]]) { await p.mouse.click(m.x + m.width * x, m.y + m.height * y); await p.waitForTimeout(350); }
@@ -72,9 +73,26 @@ await step('it is sent once when the connection returns', async () => { await p.
 
 p = await open();
 await step('supervisor cannot verify before the unloading is recorded', async () => { await login('control1', 'Temp-pass-2026', 'Control-2026-zone'); await go(`tours/${tour}`); await press('Verify'); await has(/No unloading is recorded/); });
-await step('weighbridge ticket, verification', async () => { await press(/Record unloading/); await fill({ 'Kind of quantity': 'Weighbridge' }); await fill({ 'Weighbridge ticket': 'BP-778', 'Gross weight': '14.250', Tare: '8.900' }); await save(); await closed(); await has(/5\.35/); await press('Verify'); await p.waitForTimeout(900); });
+await step('typed quantity in kilograms, no ticket; verification', async () => {
+  await press(/Record unloading/); if (/weighbridge/i.test(await dlg().innerText())) throw new Error('weighbridge offered'); await fill({ Quantity: '5350', Unit: 'kg', 'Waste category': 'Household' }); await save(); await closed(); await has(/5,350/); await press('Verify'); await p.waitForTimeout(900);
+});
 p = office;
 await step('manager closes the tour', async () => { await go(`tours/${tour}`); await p.locator('main').getByRole('button', { name: /^Close/ }).waitFor({ timeout: 25000 }); await press(/^Close/); await p.waitForTimeout(900); await go('tours'); await has('Closed'); });
+p = await open();
+await step('data entry officer records quantities without a tour; a repeated entry is questioned', async () => {
+  await login('entry1', 'Temp-pass-2026', 'Entry-office-2026'); await go('waste'); const one = async () => { await press(/Record a quantity/); await fill({ Time: '00:05', Quantity: '3.25', Unit: 't', 'Waste category': 'Bulky', Vehicle: 'TEST', Commune: 'Khenchela', 'Unloading centre': 'CET test' }); await save(); };
+  await one(); await closed(); await has(/3\.25 t/); await one(); await has(/Is this another unloading/); await act(/No, cancel/); await p.keyboard.press('Escape'); await closed(); if (await p.locator('main table tbody tr').count() !== 2) throw new Error('duplicate recorded');
+  if (await p.locator('main').getByRole('button', { name: /Approve/ }).count()) throw new Error('entry officer may approve');
+});
+const entry = p; p = await open();
+await step('manager approves; the record is then locked', async () => { await login('boss1', 'Temp-pass-2026', 'Waste-boss-2026!'); await go('waste'); await row('3.25'); await act(/^Approve/); await dlg().getByText('changes only through').waitFor(); await p.keyboard.press('Escape'); await closed(); });
+const boss = p; p = entry;
+await step('correction requested, record unchanged until the manager accepts', async () => {
+  await p.waitForTimeout(16000); await row('3.25'); await act(/Request a correction/); await fill({ Quantity: '3.75', Reason: 'typing mistake' }); await save(); await has(/has not changed yet/); await p.waitForTimeout(500); await p.keyboard.press('Escape'); await closed(); await has(/3\.25 t/);
+  p = boss; await p.waitForTimeout(16000); await press(/^Correction requests/); await has('typing mistake'); await p.screenshot({ path: `${SHOTS}/correction.png` }); await press(/Approve and apply/); await p.waitForTimeout(900); await press(/^Records/); await has(/3\.75 t/); await p.screenshot({ path: `${SHOTS}/waste.png` });
+});
+await step('categories are editable', async () => { await press(/^Waste categories/); await press(/New category/); await fill({ 'Arabic name': 'test', 'French name': 'Test', 'English name': 'Test category' }); await save(); await closed(); await has('CAT-001'); });
+p = office;
 await step('containers: batch, QR, labels, distribution, installation, service', async () => {
   await go('containers'); await press(/Register containers/); await fill({ Number: '3', Capacity: '770', Commune: 'Khenchela' }); await save(); await closed(); await press(/QR codes and labels/); await press(/Generate codes/); await has('OU-NAD-KH-000003');
   await p.evaluate(() => { window.print = () => { window.printed = true; }; }); await press(/Select all/); await press(/Preview and print/); await p.waitForFunction(() => window.printed); await p.evaluate(() => dispatchEvent(new Event('afterprint'))); await act(/Yes, printed/); await closed();
@@ -94,11 +112,11 @@ await step('field worker is refused administration, in the screen and by the API
 p = office;
 await step('manager verifies and closes the repair', async () => { await go('orders'); await press(/^Awaiting/); await p.locator('main table tbody tr', { hasText: 'Lamp off' }).waitFor({ timeout: 25000 }); await row('Lamp off'); await act(/^Verify/); await dlg().locator('button.btn-primary').click(); await dlg().getByText('Closed').first().waitFor(); await p.keyboard.press('Escape'); await closed(); });
 await step('server stopped: the save is not called successful; repeated later, it is recorded once', async () => {
-  execSync(`kill $(cat ${PID})`); await go('fuel'); await press(/^Add/); await fill({ Vehicle: 'TEST', Litres: '40' }); await save(); await has(/not confirmed/); await has(/Disconnected/); execSync(`bash ${START}`, { stdio: 'ignore' }); await save(); await closed();
+  await go('fuel'); execSync(`kill $(cat ${PID})`); await press(/^Add/); await fill({ Vehicle: 'TEST', Litres: '40' }); await save(); await has(/not confirmed/); await has(/Disconnected/); execSync(`bash ${START}`, { stdio: 'ignore' }); await save(); await closed();
   const rows = await p.locator('main table tbody tr').count(); if (rows !== 1) throw new Error(`${rows} records`);
 });
 await step('every screen in Arabic, French and English, desktop and phone', async () => {
-  const pages = ['', 'map', 'alerts', 'field', 'tours', `tours/${tour}`, 'points', 'containers', 'lighting', 'green', 'orders', 'evidence', 'sectors', 'assignments', 'communes', 'people', 'fleet', 'equipment', 'fuel', 'performance', 'reports', 'users', 'journal'];
+  const pages = ['', 'map', 'alerts', 'field', 'tours', `tours/${tour}`, 'waste', 'points', 'containers', 'lighting', 'green', 'orders', 'evidence', 'sectors', 'assignments', 'communes', 'people', 'fleet', 'equipment', 'fuel', 'performance', 'reports', 'users', 'journal'];
   for (const size of [[1440, 900], [390, 844]]) for (const l of ['ar', 'fr', 'en']) {
     await p.setViewportSize({ width: size[0], height: size[1] }); await lang(p, l);
     for (const x of pages) { await go(x); const s = await p.evaluate(() => ({ dir: document.documentElement.dir, over: document.documentElement.scrollWidth - innerWidth, h1: !!document.querySelector('main h1')?.innerText, raw: document.body.innerText.match(/\b(?:oe|of|oerr|c|n|d|r|t|o|e|s|a|v|f|k|m|g|u|j|rep|conn|notice)\.[a-zA-Z_]+/)?.[0] })); if (s.dir !== (l === 'ar' ? 'rtl' : 'ltr') || s.over > 0 || !s.h1 || s.raw) throw new Error(`${l} ${size[0]} /${x} ${JSON.stringify(s)}`); }
@@ -109,5 +127,5 @@ await step('the demonstration never calls the institutional API and leads back',
   await p.goto(U); await p.getByRole('button', { name: /demonstration|تجريبي/ }).click(); await p.waitForTimeout(800); await p.waitForSelector('form'); let calls = 0; p.on('request', (r) => { if (r.url().includes('/api/')) calls += 1; });
   await p.fill('input[autocomplete=username]', 'admin'); await p.fill('input[type=password]', 'admin'); await p.click('button[type=submit]'); await p.waitForSelector('main h1'); await p.waitForTimeout(1500); if (calls) throw new Error(`${calls} API calls`); await p.locator('header button', { hasText: /Institutional|المؤسسة/ }).click(); await p.waitForSelector('form');
 });
-console.log(`${n} steps passed; refusals seen: ${refusals.join(', ')} (expected: 422 tour without unloading, 403 field worker)`);
+console.log(`${n} steps passed; refusals seen: ${refusals.join(', ')} (expected: 422 tour without unloading, 409 repeated quantity, 403 field worker)`);
 await browser.close();

@@ -9,7 +9,7 @@ import { useData, type Data } from '../core/store';
 import { Btn, useL } from './kit';
 
 export type Values = Record<string, unknown>;
-export type Field = Omit<FieldSpec, 'kind'> & { kind: FieldSpec['kind'] | 'time' | 'password' | 'check'; label?: TranslationKey; choices?: { value: string; label: string }[]; show?: (v: Values) => boolean };
+export type Field = Omit<FieldSpec, 'kind' | 'coll'> & { coll?: keyof Data; kind: FieldSpec['kind'] | 'time' | 'password' | 'check'; label?: TranslationKey; choices?: { value: string; label: string }[]; show?: (v: Values) => boolean };
 const input = 'input min-h-[2.75rem]';
 
 /** Reads the phone's position after explicit permission; never invents one. */

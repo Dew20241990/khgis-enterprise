@@ -26,6 +26,8 @@ const day = (n = 0) => { const d = new Date(Date.now() + n * 864e5); return new 
 const jpg = (seed) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(seed)]);
 const ALL = { days: [0, 1, 2, 3, 4, 5, 6], start: '06:00', end: '12:00' };
 const admin = new Client(); const C = {}; const F = {};
+const clock = () => new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Algiers', hour: '2-digit', minute: '2-digit' }).format(new Date());
+const waste = (x = {}) => ({ date: day(), time: clock(), quantity: 4.2, unit: 't', categoryId: F.category.id, centerId: F.center.id, ...x });
 const photo = (c, seed, cat = 'BEFORE') => c.ok('POST', `/api/v1/files?category=${cat}`, jpg(seed)).then((f) => f.id);
 const list = (c, name) => c.get(`/resources/${name}?pageSize=1000`).then((r) => r.items);
 
@@ -35,7 +37,7 @@ before(async () => {
   await admin.refused('PASSWORD_CHANGE_REQUIRED', 'GET', '/resources/sectors');
   await admin.refused('PASSWORD_WEAK', 'POST', '/auth/password', { currentPassword: 'First-pass-2026', newPassword: 'short' });
   admin.token = (await admin.post('/auth/password', { currentPassword: 'First-pass-2026', newPassword: PW })).accessToken;
-  const roles = { planner: 'DEPARTMENT_MANAGER', supervisor: 'OPERATIONS_SUPERVISOR', supervisor2: 'OPERATIONS_SUPERVISOR', leader: 'TEAM_LEADER', worker: 'FIELD_WORKER', elec: 'FIELD_WORKER', auditor: 'AUDITOR', gis: 'GIS_ADMIN', mech: 'MAINTENANCE_OFFICER' };
+  const roles = { planner: 'DEPARTMENT_MANAGER', supervisor: 'OPERATIONS_SUPERVISOR', supervisor2: 'OPERATIONS_SUPERVISOR', leader: 'TEAM_LEADER', worker: 'FIELD_WORKER', elec: 'FIELD_WORKER', auditor: 'AUDITOR', entry: 'DATA_ENTRY', entry2: 'DATA_ENTRY', manager: 'WASTE_MANAGER', gis: 'GIS_ADMIN', mech: 'MAINTENANCE_OFFICER' };
   for (const [u, r] of Object.entries(roles)) {
     await admin.post('/users', { username: u, displayName: u, password: 'Temp-' + PW, roles: [r] });
     C[u] = new Client(); await C[u].login(u, 'Temp-' + PW);
@@ -47,10 +49,11 @@ before(async () => {
   F.clean = await team('نظافة', 'cleanliness', [F.leader, F.driver, F.worker]); F.clean2 = await team('نظافة ٢', 'cleanliness', [F.leader2, F.driver2]); F.light = await team('إنارة', 'lighting', [F.elec]);
   F.truck = await C.planner.post('/vehicles', { registration: '00001-100-40', type: 'compactor' }); F.truck2 = await C.planner.post('/vehicles', { registration: '00002-100-40', type: 'tipper' });
   F.sector = await C.gis.post('/sectors', { nameAr: 'قطاع', communeId: 'khenchela', geometry: box(7.14, 35.42), source: 'fictitious test shape' });
+  F.category = (await list(admin, 'wasteCategories')).find((c) => c.code === 'household'); F.center = await C.manager.post('/centers', { nameAr: 'مركز تجريبي' });
 });
 
 describe('startup and authentication', () => {
-  test('health checks report the migrated database', async () => { const r = await admin.ok('GET', '/health/ready'); assert.equal(r.status, 'ready'); assert.match(r.schema, /^0003/); });
+  test('health checks report the migrated database', async () => { const r = await admin.ok('GET', '/health/ready'); assert.equal(r.status, 'ready'); assert.match(r.schema, /^\d{4}_/); });
   test('every endpoint refuses anonymous and forged tokens', async () => {
     const anon = new Client();
     for (const [m, p] of [['GET', '/resources/sectors'], ['GET', '/changes'], ['GET', '/map/points?west=7&south=35&east=8&north=36'], ['POST', '/tours'], ['POST', '/files?category=BEFORE'], ['GET', `/files/${randomUUID()}`], ['POST', '/users'], ['PUT', '/roles/AUDITOR/permissions'], ['GET', '/auth/me'], ['GET', '/notifications'], ['GET', '/scan/OU-NAD-KH-000001']])
@@ -179,13 +182,14 @@ describe('collection tours without QR codes', () => {
     for (const p of pts) await C.leader.post(`/tours/${t.id}/stops`, stop({ targetType: 'point', targetId: p.id })); await C.leader.refused('POINT_ALREADY_RECORDED', 'POST', `/tours/${t.id}/stops`, stop({ targetType: 'point', targetId: pts[0].id, performedAt: new Date(Date.now() - 3600e3).toISOString() }));
     const free = await C.leader.post(`/tours/${t.id}/stops`, stop({ location: { lat: 35.4255, lng: 7.1444, source: 'MOBILE_GPS', accuracyM: 12 } })); assert.equal(free.location.source, 'MOBILE_GPS'); assert.equal(free.sectorId, F.sector.id);
     await C.leader.post(`/tours/${t.id}/complete`); await C.leader.refused('FORBIDDEN', 'POST', `/tours/${t.id}/verify`); await C.supervisor.refused('TOUR_NO_UNLOADING', 'POST', `/tours/${t.id}/verify`);
-    await C.leader.refused('WEIGHBRIDGE_DATA', 'POST', `/tours/${t.id}/waste`, { kind: 'WEIGHBRIDGE', quantity: 5, destination: 'CET' }); const w = await C.leader.post(`/tours/${t.id}/waste`, { kind: 'WEIGHBRIDGE', grossT: 14.52, tareT: 9.1, weighbridgeRef: 'BP-1', destination: 'CET' }); assert.equal(w.quantity, 5.42);
-    await C.leader.refused('WEIGHBRIDGE_DUPLICATE', 'POST', `/tours/${t.id}/waste`, { kind: 'WEIGHBRIDGE', grossT: 14, tareT: 9, weighbridgeRef: 'bp-1', destination: 'CET' }); await C.supervisor.post(`/tours/${t.id}/verify`); await C.planner.post(`/tours/${t.id}/close`);
+    const typed = waste({ quantity: 5420, unit: 'kg' }); for (const old of [{ kind: 'WEIGHBRIDGE' }, { grossT: 14, tareT: 9 }, { weighbridgeRef: 'BP-1' }]) await C.leader.refused('WEIGHBRIDGE_DISABLED', 'POST', `/tours/${t.id}/waste`, { ...typed, ...old });
+    const w = await C.leader.post(`/tours/${t.id}/waste`, typed); assert.deepEqual([w.quantityKg, w.kind, w.vehicleId, w.driverId, w.sectorId, w.communeId], [5420, 'MANUAL', F.truck.id, F.driver.id, F.sector.id, 'khenchela']);
+    await C.supervisor.post(`/tours/${t.id}/verify`); await C.planner.post(`/tours/${t.id}/close`);
     const r = await C.planner.refused('ALREADY_CLOSED', 'POST', `/tours/${t.id}/close`); assert.equal(r.status, 409); assert.equal(r.body.params.ref, t.ref); assert.ok((await list(admin, 'interventions')).filter((i) => i.tourId === t.id).every((i) => i.status === 'VERIFIED'));
   });
   test('no approval by the person who did the work', async () => {
     const x = await C.planner.post('/tours', plan()); await C.planner.post(`/tours/${x.id}/assign`, crew()); await C.supervisor.post(`/tours/${x.id}/start`); await C.supervisor.post(`/tours/${x.id}/stops`, { clientKey: randomUUID(), opType: 'collection' });
-    await C.supervisor.post(`/tours/${x.id}/waste`, { kind: 'ESTIMATED', quantity: 3, destination: 'CET' }); await C.supervisor.post(`/tours/${x.id}/complete`); await C.supervisor.refused('SELF_APPROVAL', 'POST', `/tours/${x.id}/verify`); await C.supervisor2.post(`/tours/${x.id}/return`, { reason: 'نقص' }); await C.leader.post(`/tours/${x.id}/complete`); await C.supervisor2.post(`/tours/${x.id}/verify`);
+    await C.supervisor.post(`/tours/${x.id}/waste`, waste({ quantity: 3 })); await C.supervisor.post(`/tours/${x.id}/complete`); await C.supervisor.refused('SELF_APPROVAL', 'POST', `/tours/${x.id}/verify`); await C.supervisor2.post(`/tours/${x.id}/return`, { reason: 'نقص' }); await C.leader.post(`/tours/${x.id}/complete`); await C.supervisor2.post(`/tours/${x.id}/verify`);
   });
   test('two simultaneous starts with one truck: one succeeds', async () => {
     const ids = []; for (const d of ['07:00', '08:00']) { const x = await C.planner.post('/tours', plan({ plannedDeparture: d })); await C.planner.post(`/tours/${x.id}/assign`, crew()); ids.push(x.id); }
@@ -195,6 +199,53 @@ describe('collection tours without QR codes', () => {
   test('a retried request with the same key runs once, even in parallel', async () => {
     const key = randomUUID(); const h = { 'idempotency-key': key }; const n = (await list(admin, 'tours')).length; const r = await Promise.all([1, 2, 3, 4].map(() => C.planner.post('/tours', plan(), h)));
     assert.equal(new Set(r.map((x) => x.id)).size, 1); assert.equal((await list(admin, 'tours')).length, n + 1); await C.planner.refused('IDEMPOTENCY_MISMATCH', 'POST', '/tours', plan({ plannedDeparture: '09:00' }), h);
+  });
+});
+
+describe('manual waste quantities', () => {
+  let r;
+  test('recorded without a tour, in kilograms or tonnes, with one normalised weight', async () => {
+    const e = C.entry; const at = { date: day(-2), time: '09:15', vehicleId: F.truck.id };
+    r = await e.post('/waste', waste({ ...at, quantity: 4250.5, unit: 'kg', communeId: 'khenchela', driverId: F.driver.id, notes: 'n' })); assert.match(r.ref, /^DCH-\d{4}-\d{5}$/); assert.deepEqual([r.tourId, r.quantityKg, r.status, r.createdBy], [null, 4250.5, 'RECORDED', 'entry']); assert.equal(r.at, `${day(-2)}T09:15:00+01:00`);
+    const t = await e.post('/waste', waste({ ...at, time: '13:40', quantity: 4.2505 * 0 + 4.25, unit: 't' })); assert.equal(t.quantityKg, 4250); assert.equal((await list(e, 'waste')).filter((x) => x.vehicleId === F.truck.id && x.at.startsWith(day(-2))).length, 2);
+    assert.equal(sql(`SELECT count(*) FROM ops.weighbridge_records`), '0');
+  });
+  test('refuses missing, impossible and future values', async () => {
+    const e = C.entry; const b = waste({ vehicleId: F.truck.id, date: day(-3) }); const no = (code, x) => e.refused(code, 'POST', '/waste', { ...b, ...x });
+    for (const q of [0, -1, 101, 1.23456]) await no('QUANTITY_INVALID', { quantity: q }); await no('QUANTITY_INVALID', { quantity: 100001, unit: 'kg' });
+    for (const k of ['date', 'time', 'quantity', 'unit', 'categoryId', 'centerId', 'vehicleId']) assert.equal((await no('REQUIRED', { [k]: null })).body.params.field, k);
+    await no('INVALID_VALUE', { unit: 'm3' }); await no('DATE_FUTURE', { date: day(2) }); await no('DRIVER_FUNCTION', { driverId: F.leader.id }); await no('INVALID_VALUE', { sectorId: F.sector.id, communeId: 'babar' }); await no('WEIGHBRIDGE_DISABLED', { kind: 'WEIGHBRIDGE' });
+  });
+  test('stops accidental duplicates, even sent together, and lets a person confirm a real one', async () => {
+    const e = C.entry; const b = waste({ vehicleId: F.truck2.id, date: day(-4), time: '10:00' }); const all = await Promise.all([1, 2, 3, 4].map(() => e.call('POST', '/api/v1/waste', b)));
+    assert.deepEqual(all.map((x) => x.status).sort(), [200, 409, 409, 409]); assert.equal(all.find((x) => x.status === 409).body.code, 'WASTE_DUPLICATE'); await e.post('/waste', { ...b, confirmed: true });
+    const h = { 'idempotency-key': randomUUID() }; const c = { ...b, time: '11:00' }; assert.equal((await e.post('/waste', c, h)).id, (await e.post('/waste', c, h)).id);
+  });
+  test('only authorised accounts record, approve and configure', async () => {
+    await C.auditor.refused('FORBIDDEN', 'POST', '/waste', waste({ vehicleId: F.truck.id })); await C.worker.refused('FORBIDDEN', 'POST', '/waste', waste({ vehicleId: F.truck.id })); await C.entry.refused('FORBIDDEN', 'POST', `/waste/${r.id}/approve`); await C.entry.refused('FORBIDDEN', 'POST', '/waste-categories', { nameAr: 'x', nameFr: 'x', nameEn: 'x' });
+    await C.entry2.refused('FORBIDDEN', 'PUT', `/waste/${r.id}`, waste({ vehicleId: F.truck.id, date: day(-2) }));
+    const own = await C.manager.post('/waste', waste({ vehicleId: F.truck.id, date: day(-5) })); await C.manager.refused('SELF_APPROVAL', 'POST', `/waste/${own.id}/approve`);
+  });
+  test('the author fixes a mistake before approval; the change is in the journal', async () => {
+    const b = { date: day(-2), time: '09:15', unit: 'kg', categoryId: F.category.id, centerId: F.center.id, vehicleId: F.truck.id, communeId: 'khenchela' };
+    await C.entry.refused('STALE_RECORD', 'PUT', `/waste/${r.id}`, { ...b, quantity: 1, version: '1' }); const n = await C.entry.put(`/waste/${r.id}`, { ...b, quantity: 4300, version: r.version }); assert.equal(n.quantityKg, 4300);
+    const j = (await admin.get('/resources/audit?pageSize=1000')).items.find((x) => x.entity === 'waste_records' && x.entityId === r.id && x.changes.quantity); assert.deepEqual([j.actor, j.changes.quantity], ['entry', { from: 4250.5, to: 4300 }]); r = n;
+  });
+  test('an approved record changes only through a correction approved by someone else', async () => {
+    assert.equal((await C.manager.post(`/waste/${r.id}/approve`)).approvedBy, 'manager'); const b = { date: day(-2), time: '09:15', unit: 't', quantity: 3.9, categoryId: F.category.id, centerId: F.center.id, vehicleId: F.truck.id, communeId: 'khenchela' };
+    await C.entry.refused('CORRECTION_REQUIRED', 'PUT', `/waste/${r.id}`, b); await C.manager.refused('CORRECTION_REQUIRED', 'PUT', `/waste/${r.id}`, b); await C.entry.refused('CORRECTION_REQUIRED', 'POST', `/waste/${r.id}/void`, { reason: 'x' });
+    await C.entry.refused('REASON_REQUIRED', 'POST', `/waste/${r.id}/corrections`, b); const k = await C.entry.post(`/waste/${r.id}/corrections`, { ...b, reason: 'خطأ' }); assert.deepEqual([k.status, k.before.quantityKg, k.after.quantity], ['PENDING', 4300, 3.9]);
+    const now = async () => (await list(admin, 'waste')).find((x) => x.id === r.id); assert.equal((await now()).quantityKg, 4300); await C.entry2.refused('CORRECTION_PENDING', 'POST', `/waste/${r.id}/corrections`, { ...b, reason: 'y' }); await C.entry.refused('FORBIDDEN', 'POST', `/waste-corrections/${k.id}/decide`, { accept: true });
+    await C.manager.post(`/waste-corrections/${k.id}/decide`, { accept: true }); assert.deepEqual([(await now()).quantityKg, (await now()).status], [3900, 'APPROVED']); await C.manager.refused('CORRECTION_DECIDED', 'POST', `/waste-corrections/${k.id}/decide`, { accept: true });
+    const mine = await C.manager.post(`/waste/${r.id}/corrections`, { ...b, quantity: 9, reason: 'z' }); await C.manager.refused('SELF_APPROVAL', 'POST', `/waste-corrections/${mine.id}/decide`, { accept: true }); await C.planner.refused('REASON_REQUIRED', 'POST', `/waste-corrections/${mine.id}/decide`, { accept: false }); await C.planner.post(`/waste-corrections/${mine.id}/decide`, { accept: false, reason: 'لا' }); assert.equal((await now()).quantityKg, 3900);
+    const v = await C.entry.post(`/waste/${r.id}/corrections/void`, { reason: 'مكرر' }); await C.manager.post(`/waste-corrections/${v.id}/decide`, { accept: true }); assert.equal((await now()).status, 'VOID'); await C.manager.refused('WASTE_LOCKED', 'POST', `/waste/${r.id}/corrections`, { ...b, reason: 'q' });
+    assert.equal((await list(admin, 'wasteCorrections')).filter((x) => x.wasteId === r.id).length, 3);
+  });
+  test('categories are configurable; an inactive one is refused for new records and kept on old ones', async () => {
+    const m = C.manager; const c = await m.post('/waste-categories', { nameAr: 'صنف', nameFr: 'Catégorie', nameEn: 'Category' }); assert.match(c.code, /^CAT-/); await m.refused('REQUIRED', 'POST', '/waste-categories', { nameAr: 'x', nameFr: 'x' });
+    const w = await C.entry.post('/waste', waste({ vehicleId: F.truck.id, date: day(-6), categoryId: c.id })); const off = await m.put(`/waste-categories/${c.id}`, { nameAr: 'صنف ٢', nameFr: 'C', nameEn: 'C', status: 'INACTIVE', version: c.version }); assert.equal(off.status, 'INACTIVE');
+    await C.entry.refused('INVALID_VALUE', 'POST', '/waste', waste({ vehicleId: F.truck.id, date: day(-7), categoryId: c.id })); await C.entry.put(`/waste/${w.id}`, waste({ vehicleId: F.truck.id, date: day(-6), categoryId: c.id, quantity: 2 }));
+    const t = await C.planner.post('/tours', { date: day(1), sectorId: F.sector.id, plannedDeparture: '05:00', wasteType: 'bulky' }); assert.equal(t.wasteType, 'bulky'); await C.planner.refused('INVALID_VALUE', 'POST', '/tours', { date: day(1), sectorId: F.sector.id, plannedDeparture: '05:00', wasteType: c.code });
   });
 });
 

@@ -8,14 +8,14 @@ services:
     networks: [ inside ]
     healthcheck: { test: [ "CMD-SHELL", "pg_isready -U oures_owner -d oures -h 127.0.0.1" ], interval: 10s, timeout: 5s, retries: 12 }
 
-  # Applies new migrations, then stops. The API account it creates can neither change the schema nor alter the audit journal.
+  # Makes a verified backup when a migration is pending, applies new migrations, then stops. The API account it creates can neither change the schema nor alter the audit journal.
   migrate:
     image: postgis/postgis:16-3.4
     depends_on: { db: { condition: service_healthy } }
-    environment: { PGHOST: db, PGDATABASE: oures, PGUSER: oures_owner, PGPASSWORD: "${DB_OWNER_PASSWORD}", APP_PASSWORD: "${DB_APP_PASSWORD:?run setup.sh first}" }
-    volumes: [ "../backend/database:/database:ro", "./app-role.sh:/app-role.sh:ro" ]
+    environment: { PGHOST: db, PGDATABASE: oures, PGUSER: oures_owner, PGPASSWORD: "${DB_OWNER_PASSWORD}", APP_PASSWORD: "${DB_APP_PASSWORD:?run setup.sh first}", OURES_FILES: /data/files, BACKUP_DIR: /backups }
+    volumes: [ "../backend/database:/database:ro", "./app-role.sh:/app-role.sh:ro", "./data.sh:/data.sh:ro", "files:/data/files", "./backups:/backups" ]
     networks: [ inside ]
-    entrypoint: [ "bash", "-c", "/database/migrate.sh && bash /app-role.sh" ]
+    entrypoint: [ "bash", "-c", "bash /data.sh before-migration /database/migrations && /database/migrate.sh && bash /app-role.sh" ]
 
   app:
     build: { context: .., dockerfile: deploy/Dockerfile }

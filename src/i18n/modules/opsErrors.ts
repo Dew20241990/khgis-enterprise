@@ -44,8 +44,6 @@ export const opsErrorsModule = defineTriples({
   'oerr.TOUR_NO_UNLOADING': ['لم يُسجَّل أي تفريغ لهذه الجولة.', "Aucun déchargement n'est enregistré pour cette tournée.", 'No unloading is recorded for this tour.'],
   'oerr.TOUR_HAS_OPERATIONS': ['للجولة عمليات مسجلة. أنهها بدل إلغائها.', 'La tournée a déjà des opérations. Terminez-la au lieu de l’annuler.', 'The tour already has operations. Complete it instead of cancelling.'],
   'oerr.POINT_ALREADY_RECORDED': ['هذه النقطة مسجلة في الجولة من قبل.', 'Ce point est déjà enregistré dans la tournée.', 'This point is already recorded in the tour.'],
-  'oerr.WEIGHBRIDGE_DATA': ['أدخل رقم الوصل والوزن القائم والفارغ (القائم أكبر).', 'Saisissez le n° de bon, le poids brut et la tare (brut supérieur).', 'Enter the ticket number, gross and tare weight (gross must be higher).'],
-  'oerr.WEIGHBRIDGE_DUPLICATE': ['وصل الوزن {ref} مسجل من قبل.', 'Le bon de pesée {ref} est déjà enregistré.', 'Weighbridge ticket {ref} is already recorded.'],
   'oerr.QUANTITY_INVALID': ['أدخل كمية أكبر من 0 ولا تتجاوز 100.', 'Saisissez une quantité supérieure à 0 et au plus 100.', 'Enter a quantity above 0 and up to 100.'],
   'oerr.CONTAINER_NOT_IN_SERVICE': ['الحاوية {code} ليست في الخدمة لهذه العملية.', "Le conteneur {code} n'est pas en service pour cette opération.", 'Container {code} is not in service for this operation.'],
   'oerr.LOCATION_REQUIRED': ['الموقع إلزامي هنا.', 'La position est obligatoire ici.', 'A location is required here.'],

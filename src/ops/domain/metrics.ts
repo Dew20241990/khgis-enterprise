@@ -12,22 +12,26 @@ export const inPeriod = (iso: string | null, p?: Period): boolean => {
 };
 const count = <T>(list: readonly T[], f: (x: T) => boolean): number => list.reduce((n, x) => n + (f(x) ? 1 : 0), 0);
 
-/** The most reliable quantity recorded for a tour: weighbridge first, then measured, then estimated. Tonnes only. */
-export function tourTonnage(waste: readonly WasteRecord[], tourId: string): { kind: WasteRecord['kind']; tonnes: number } | null {
-  const mine = waste.filter((w) => w.tourId === tourId && w.unit === 't');
-  for (const kind of ['WEIGHBRIDGE', 'MEASURED', 'ESTIMATED'] as const) {
-    const list = mine.filter((w) => w.kind === kind);
-    if (list.length) return { kind, tonnes: round(list.reduce((s, w) => s + w.quantity, 0)) };
-  }
-  return null;
+/** Weight in tonnes, or null for a past volume, which has none. */
+export const tonnesOf = (w: WasteRecord): number | null => (typeof w.quantityKg === 'number' ? w.quantityKg / 1000 : w.unit === 't' ? w.quantity : w.unit === 'kg' ? w.quantity / 1000 : null);
+/** Records that count in totals: not cancelled, with a weight. Among past records of one tour, only the most reliable kind counts, as before. */
+export function countedWaste(waste: readonly WasteRecord[]): WasteRecord[] {
+  const live = waste.filter((w) => w.status !== 'VOID' && tonnesOf(w) !== null); const best = new Map<string, WasteRecord['kind']>();
+  for (const kind of ['ESTIMATED', 'MEASURED', 'WEIGHBRIDGE'] as const) for (const w of live) if (w.kind === kind && w.tourId) best.set(w.tourId, kind);
+  return live.filter((w) => w.kind === 'MANUAL' || !w.tourId || best.get(w.tourId) === w.kind);
+}
+export const sumTonnes = (list: readonly WasteRecord[]): number => round(list.reduce((n, w) => n + (tonnesOf(w) ?? 0), 0));
+/** Tonnes recorded for a tour, or null when nothing is recorded: missing is not zero. */
+export function tourTonnage(waste: readonly WasteRecord[], tourId: string): number | null {
+  const mine = countedWaste(waste.filter((w) => w.tourId === tourId));
+  return mine.length ? sumTonnes(mine) : null;
 }
 const round = (n: number): number => Math.round(n * 1000) / 1000;
 const tourDone = (t: CollectionTour): boolean => t.status === 'COMPLETED' || t.status === 'VERIFIED' || t.status === 'CLOSED';
 
 export function cleanlinessMetrics(s: State, p?: Period) {
   const tours = s.tours.filter((t) => inPeriod(t.date, p));
-  const byKind = { WEIGHBRIDGE: 0, MEASURED: 0, ESTIMATED: 0 };
-  for (const t of tours) { const q = tourTonnage(s.waste, t.id); if (q) byKind[q.kind] = round(byKind[q.kind] + q.tonnes); }
+  const waste = countedWaste(s.waste).filter((w) => inPeriod(w.at, p));
   // A container counts at every stage it has passed, judged by evidence recorded for that stage.
   const qr = new Set(s.qrCodes.filter((q) => q.targetType === 'container').map((q) => q.targetId));
   return {
@@ -44,7 +48,7 @@ export function cleanlinessMetrics(s: State, p?: Period) {
     interventions: count(s.interventions, (x) => x.activity === 'cleanliness' && x.status !== 'REJECTED' && inPeriod(x.performedAt, p)),
     openSpots: count(s.points, (x) => SPOT_TYPES.includes(x.type) && x.spotState === 'OPEN' && x.status === 'ACTIVE'),
     unverified: count(s.interventions, (x) => x.activity === 'cleanliness' && x.status === 'SUBMITTED'),
-    tonnes: byKind,
+    waste: { tonnes: sumTonnes(waste), records: waste.length, approved: count(waste, (w) => w.status === 'APPROVED') },
   };
 }
 const ordersOf = (s: State, a: WorkOrder['activity']): WorkOrder[] => s.workOrders.filter((o) => o.activity === a);
@@ -94,20 +98,21 @@ export function sectorMetrics(s: State, today: string) {
   };
 }
 
-export interface Performance { tours: number; toursDone: number; interventions: number; verified: number; rejected: number; openOrders: number; overdue: number; tonnes: number; spots: number }
-function performance(s: State, today: string, p: Period, tour: (t: CollectionTour) => boolean, inter: (x: Intervention) => boolean, order: (o: WorkOrder) => boolean, spots: number): Performance {
+export interface Performance { tours: number; toursDone: number; interventions: number; verified: number; rejected: number; openOrders: number; overdue: number; /** null: nothing recorded, which is not zero. */ tonnes: number | null; spots: number }
+function performance(s: State, today: string, p: Period, tour: (t: CollectionTour) => boolean, inter: (x: Intervention) => boolean, order: (o: WorkOrder) => boolean, load: (w: WasteRecord) => boolean, spots: number): Performance {
   const tours = s.tours.filter((t) => tour(t) && t.status !== 'CANCELLED' && inPeriod(t.date, p));
   const list = s.interventions.filter((x) => inter(x) && inPeriod(x.performedAt, p));
+  const waste = countedWaste(s.waste).filter((w) => load(w) && inPeriod(w.at, p));
   return {
     tours: tours.length, toursDone: count(tours, tourDone), interventions: list.length, verified: count(list, (x) => x.status === 'VERIFIED'), rejected: count(list, (x) => x.status === 'REJECTED'),
     openOrders: count(s.workOrders, (o) => order(o) && isOpenOrder(o)), overdue: count(s.workOrders, (o) => order(o) && isOverdue(o, today)),
-    tonnes: round(tours.reduce((n, t) => n + (tourTonnage(s.waste, t.id)?.tonnes ?? 0), 0)), spots,
+    tonnes: waste.length ? sumTonnes(waste) : null, spots,
   };
 }
 export const sectorPerformance = (s: State, sec: Sector, today: string, p: Period): Performance =>
-  performance(s, today, p, (t) => t.sectorId === sec.id, (x) => x.sectorId === sec.id, (o) => o.sectorId === sec.id, count(s.points, (x) => x.sectorId === sec.id && x.spotState === 'OPEN'));
+  performance(s, today, p, (t) => t.sectorId === sec.id, (x) => x.sectorId === sec.id, (o) => o.sectorId === sec.id, (w) => w.sectorId === sec.id, count(s.points, (x) => x.sectorId === sec.id && x.spotState === 'OPEN'));
 export const teamPerformance = (s: State, team: Team, today: string, p: Period): Performance =>
-  performance(s, today, p, (t) => t.teamId === team.id, (x) => x.teamId === team.id, (o) => o.teamId === team.id, 0);
+  performance(s, today, p, (t) => t.teamId === team.id, (x) => x.teamId === team.id, (o) => o.teamId === team.id, (w) => s.tours.some((t) => t.id === w.tourId && t.teamId === team.id), 0);
 
 export type AlertKind = 'overdue_order' | 'critical_order' | 'unassigned_sector' | 'long_tour' | 'late_verification' | 'open_spot' | 'missing_container' | 'plan_due';
 export interface OpsAlert { id: string; kind: AlertKind; level: 'critical' | 'warning' | 'info'; label: string; to: string; since: string }

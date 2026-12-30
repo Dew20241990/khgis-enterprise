@@ -26,7 +26,7 @@ INSERT INTO ops.vehicles (id, code, registration, type) VALUES (pg_temp.u(41),'V
 INSERT INTO ops.collection_points (id, code, type, name_ar, commune_id, geom, location_source) VALUES (pg_temp.u(51),'P1','public_point','p','khenchela',ST_SetSRID(ST_Point(7.145,35.425),4326),'MANUAL');
 
 SELECT pg_temp.ok('8 dairas and 21 communes, all pending confirmation', (SELECT count(*) FROM geo.dairas) = 8 AND (SELECT count(*) FROM geo.communes WHERE membership_status = 'PENDING') = 21);
-SELECT pg_temp.ok('10 roles; auditor can only read', (SELECT count(*) FROM auth.roles) = 10 AND (SELECT array_agg(permission_code ORDER BY permission_code) FROM auth.role_permissions WHERE role_code = 'AUDITOR') = ARRAY['audit.view','ops.view','report.view']);
+SELECT pg_temp.ok('14 roles; auditor can only read', (SELECT count(*) FROM auth.roles) = 14 AND (SELECT array_agg(permission_code ORDER BY permission_code) FROM auth.role_permissions WHERE role_code = 'AUDITOR') = ARRAY['audit.view','ops.view','report.view']);
 SELECT pg_temp.refuses('username is unique without regard to case', $$INSERT INTO auth.users (username, display_name, password_hash) VALUES ('one','x','x')$$, 'users_username_uq');
 
 SELECT pg_temp.ok('sector area is computed on the ellipsoid', (SELECT area_m2 BETWEEN 990000 AND 1020000 FROM ops.sectors WHERE code = 'S1'));
@@ -79,11 +79,25 @@ SELECT pg_temp.refuses('repeated submission (idempotency key)', $$INSERT INTO op
 SELECT pg_temp.refuses('same point twice in a tour', $$INSERT INTO ops.interventions (ref,client_key,activity,op_type,point_id,tour_id,performed_at,submitted_by) VALUES ('I2',pg_temp.u(92),'cleanliness','collection',pg_temp.u(51),pg_temp.u(71),now(),pg_temp.u(1))$$, 'tour_target_once');
 UPDATE ops.collection_tours SET status='COMPLETED', actual_return=now(), completed_by=pg_temp.u(1) WHERE ref='TRN-1';
 SELECT pg_temp.refuses('verification without unloading', $$UPDATE ops.collection_tours SET status='VERIFIED', verified_by=pg_temp.u(2) WHERE ref='TRN-1'$$, 'TOUR_NO_UNLOADING');
-SELECT pg_temp.refuses('confirmed weight without a ticket', $$INSERT INTO ops.waste_records (tour_id,kind,quantity,destination,created_by) VALUES (pg_temp.u(71),'WEIGHBRIDGE',5,'CET',pg_temp.u(1))$$, 'waste_kind_is_honest');
-INSERT INTO ops.weighbridge_records (id,ticket_ref,destination,gross_t,tare_t,weighed_at,created_by) VALUES (pg_temp.u(95),'BP-1','CET',14.52,9.1,now(),pg_temp.u(1));
-SELECT pg_temp.ok('net weight is computed from the ticket', (SELECT net_t = 5.42 FROM ops.weighbridge_records));
-SELECT pg_temp.refuses('weighbridge ticket used twice', $$INSERT INTO ops.weighbridge_records (ticket_ref,destination,gross_t,tare_t,weighed_at,created_by) VALUES ('bp-1','CET',12,9,now(),pg_temp.u(1))$$, 'weighbridge_ticket_uq');
-INSERT INTO ops.waste_records (tour_id,kind,weighbridge_id,destination,created_by) VALUES (pg_temp.u(71),'WEIGHBRIDGE',pg_temp.u(95),'CET',pg_temp.u(1));
+SELECT pg_temp.refuses('weighbridge ticket', $$INSERT INTO ops.weighbridge_records (ticket_ref,destination,gross_t,tare_t,weighed_at,created_by) VALUES ('BP-1','CET',14.52,9.1,now(),pg_temp.u(1))$$, 'WEIGHBRIDGE_DISABLED');
+SELECT pg_temp.refuses('weighbridge quantity', $$INSERT INTO ops.waste_records (ref,tour_id,kind,quantity,destination,created_by) VALUES ('W0',pg_temp.u(71),'WEIGHBRIDGE',5,'CET',pg_temp.u(1))$$, 'WEIGHBRIDGE_DISABLED');
+SELECT pg_temp.refuses('manual quantity without category, centre and vehicle', $$INSERT INTO ops.waste_records (ref,quantity,unit,destination,created_by) VALUES ('W0',5,'t','CET',pg_temp.u(1))$$, 'waste_manual_is_complete');
+INSERT INTO ops.unloading_centers (id,code,name_ar) VALUES (pg_temp.u(95),'CTR-T','CET');
+CREATE FUNCTION pg_temp.waste(r text, q numeric, un text, tour uuid DEFAULT NULL) RETURNS uuid LANGUAGE sql AS $$ INSERT INTO ops.waste_records (ref,quantity,unit,tour_id,category_id,center_id,vehicle_id,destination,created_by) SELECT r,q,un,tour,c.id,pg_temp.u(95),v.id,'CET',pg_temp.u(1) FROM ops.waste_categories c, (SELECT id FROM ops.vehicles LIMIT 1) v WHERE c.code='household' RETURNING id $$;
+SELECT pg_temp.refuses('zero quantity', $$SELECT pg_temp.waste('W0',0,'kg')$$, 'waste_records_quantity_check');
+SELECT pg_temp.refuses('volume as a manual quantity', $$SELECT pg_temp.waste('W0',5,'m3')$$, 'waste_manual_is_complete');
+SELECT pg_temp.waste('W1',5420,'kg'), pg_temp.waste('W2',5.42,'t');
+SELECT pg_temp.ok('kilograms and tonnes give the same normalised weight, without a tour', (SELECT count(*) = 2 AND min(quantity_kg) = 5420 AND max(quantity_kg) = 5420 FROM ops.waste_records WHERE tour_id IS NULL));
+SELECT pg_temp.refuses('approval by the author of the record', $$UPDATE ops.waste_records SET status='APPROVED', approved_by=pg_temp.u(1), approved_at=now() WHERE ref='W1'$$, 'waste_no_self_approval');
+UPDATE ops.waste_records SET status='APPROVED', approved_by=pg_temp.u(2), approved_at=now() WHERE ref='W1';
+SELECT pg_temp.refuses('change of an approved record without a correction', $$UPDATE ops.waste_records SET quantity=1 WHERE ref='W1'$$, 'CORRECTION_REQUIRED');
+INSERT INTO ops.waste_corrections (id,ref,waste_id,kind,before,reason,requested_by) SELECT pg_temp.u(96),'C1',id,'VOID','{}','x',pg_temp.u(1) FROM ops.waste_records WHERE ref='W1';
+SELECT pg_temp.refuses('approval of one''s own correction', $$UPDATE ops.waste_corrections SET status='APPROVED', decided_by=pg_temp.u(1), decided_at=now() WHERE ref='C1'$$, 'correction_no_self_approval');
+SELECT set_config('ops.correction', pg_temp.u(96)::text, false);
+SELECT pg_temp.refuses('a correction still waiting for a decision', $$UPDATE ops.waste_records SET quantity=1 WHERE ref='W1'$$, 'CORRECTION_REQUIRED');
+SELECT set_config('ops.correction', '', false);
+SELECT pg_temp.refuses('deletion of a quantity', $$DELETE FROM ops.waste_records WHERE ref='W2'$$, 'DELETE_FORBIDDEN');
+SELECT pg_temp.waste('W3',5.42,'t',pg_temp.u(71));
 SELECT pg_temp.refuses('approval by the person who completed the tour', $$UPDATE ops.collection_tours SET status='VERIFIED', verified_by=pg_temp.u(1) WHERE ref='TRN-1'$$, 'tour_no_self_approval');
 UPDATE ops.collection_tours SET status='VERIFIED', verified_by=pg_temp.u(2), verified_at=now() WHERE ref='TRN-1';
 UPDATE ops.collection_tours SET status='CLOSED', closed_by=pg_temp.u(2), closed_at=now() WHERE ref='TRN-1';

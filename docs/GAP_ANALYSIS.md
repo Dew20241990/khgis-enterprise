@@ -6,6 +6,17 @@
 
 React 18 / TypeScript / Leaflet interface; ASP.NET Core 10 API; PostgreSQL 16 with PostGIS 3.4 (already part of the schema and of the installation); sessions, roles and audit in the API; offline queue in the browser. No institutional installation exists yet, so there are no real records to migrate. Migrations will still preserve existing rows.
 
+## Progress
+
+| Phase | State |
+|---|---|
+| 4. Manual waste | **Done** on 2026-12-30: migration `0004`, API, screens, tests |
+| 2. GIS | In progress |
+| 3. Mobile GPS | Planned |
+| 5. Reports | Letterhead planned; contents wait for the official templates |
+
+The table below is the situation *before* these phases.
+
 ## Gap analysis
 
 | Brief | State | What exists | What is missing |

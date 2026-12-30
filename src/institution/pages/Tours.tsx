@@ -6,15 +6,14 @@ import { TOUR_STATUSES, type CollectionTour } from '@/ops/domain/types';
 import { localDay } from '@/ops/domain/rules';
 import { tourTonnage } from '@/ops/domain/metrics';
 import { api } from '../core/client';
-import { useData, usePermission } from '../core/store';
+import { useData, usePermission, type Data } from '../core/store';
 import { Form, type Field, type Values } from '../ui/Form';
-import { Btn, Pill, Tabs, useAct, useL, useRef_ } from '../ui/kit';
+import { Btn, Pill, Tabs, useAct, useL, useRef_, type L } from '../ui/kit';
 
-const WASTE = ['household', 'bulky', 'green', 'inert', 'mixed'];
 // eslint-disable-next-line react-refresh/only-export-components
-export const planFields: Field[] = [
+export const planFields = (s: Data, l: L): Field[] => [
   { key: 'date', kind: 'date', required: true }, { key: 'plannedDeparture', kind: 'time', required: true }, { key: 'sectorId', kind: 'ref', coll: 'sectors', required: true, only: ((s: { status: string }) => s.status === 'ACTIVE') as Field['only'] },
-  { key: 'wasteType', kind: 'enum', enumName: 'wasteType', options: WASTE, required: true }, { key: 'destination', kind: 'text' }, { key: 'pointIds', kind: 'refs', coll: 'points', only: ((p: { status: string; sectorId: string }, v: Values) => p.status === 'ACTIVE' && p.sectorId === v.sectorId) as Field['only'] }, { key: 'notes', kind: 'textarea' },
+  { key: 'wasteType', kind: 'enum', choices: s.wasteCategories.filter((c) => c.status === 'ACTIVE').map((c) => ({ value: c.code, label: l.name(c) })), required: true }, { key: 'destination', kind: 'text' }, { key: 'pointIds', kind: 'refs', coll: 'points', only: ((p: { status: string; sectorId: string }, v: Values) => p.status === 'ACTIVE' && p.sectorId === v.sectorId) as Field['only'] }, { key: 'notes', kind: 'textarea' },
 ];
 export default function Tours() {
   const l = useL(); const s = useData(); const ref = useRef_(); const go = useNavigate(); const { act } = useAct(); const manage = usePermission('tour.manage'); const [tab, setTab] = useState<'today' | 'open' | 'verify' | 'all'>('today'); const [plan, setPlan] = useState(false); const today = localDay(new Date());
@@ -25,7 +24,7 @@ export default function Tours() {
     <EnterpriseDataTable<CollectionTour> rows={[...sets[tab]].reverse()} rowKey={(t) => t.id} selectable={false} exportName="tours" emptyText={l.t('t.empty')} onRowClick={(t) => go(`/tours/${t.id}`)}
       filters={[{ key: 'status', label: l.t('of.status'), type: 'select', options: TOUR_STATUSES.map((x) => ({ value: x, label: l.e('tourStatus', x) })) }]}
       columns={[{ key: 'ref', header: l.t('of.ref'), sortable: true, render: (t) => <span dir="ltr" className="whitespace-nowrap font-medium">{t.ref}</span> }, { key: 'date', header: l.t('of.date'), sortable: true, render: (t) => l.date(t.date) }, { key: 'plannedDeparture', header: l.t('of.plannedDeparture'), render: (t) => <span dir="ltr">{t.plannedDeparture}</span> }, { key: 'sectorId', header: l.t('of.sectorId'), render: (t) => ref('sectors', t.sectorId), exportValue: (t) => t.sectorCode }, { key: 'vehicleId', header: l.t('of.vehicleId'), render: (t) => ref('vehicles', t.vehicleId), exportValue: (t) => ref('vehicles', t.vehicleId) }, { key: 'driverId', header: l.t('of.driverId'), render: (t) => ref('employees', t.driverId), exportValue: (t) => ref('employees', t.driverId) },
-        { key: 'tonnes', header: l.t('d.tonnes'), align: 'end', render: (t) => { const q = tourTonnage(s.waste, t.id); return q ? <span title={l.e('quantityKind', q.kind)}>{l.num(q.tonnes)}{q.kind === 'ESTIMATED' && ' ≈'}</span> : '—'; }, exportValue: (t) => tourTonnage(s.waste, t.id)?.tonnes ?? '' }, { key: 'status', header: l.t('of.status'), sortable: true, render: (t) => <Pill group="tourStatus" code={t.status} />, exportValue: (t) => l.e('tourStatus', t.status) }]} />
-    <Modal open={plan} onClose={() => setPlan(false)} title={l.t('t.plan')} size="lg"><Form fields={planFields} initial={{ date: today, plannedDeparture: '06:00', wasteType: 'household' }} onCancel={() => setPlan(false)} onSubmit={async (v) => { let id = ''; if (await act(async () => { id = (await api.post<{ id: string }>('/tours', v)).id; })) { setPlan(false); go(`/tours/${id}`); } }} /></Modal>
+        { key: 'tonnes', header: l.t('d.tonnes'), align: 'end', render: (t) => { const q = tourTonnage(s.waste, t.id); return q === null ? '—' : l.num(q, 3); }, exportValue: (t) => tourTonnage(s.waste, t.id) ?? '' }, { key: 'status', header: l.t('of.status'), sortable: true, render: (t) => <Pill group="tourStatus" code={t.status} />, exportValue: (t) => l.e('tourStatus', t.status) }]} />
+    <Modal open={plan} onClose={() => setPlan(false)} title={l.t('t.plan')} size="lg"><Form fields={planFields(s, l)} initial={{ date: today, plannedDeparture: '06:00', wasteType: 'household' }} onCancel={() => setPlan(false)} onSubmit={async (v) => { let id = ''; if (await act(async () => { id = (await api.post<{ id: string }>('/tours', v)).id; })) { setPlan(false); go(`/tours/${id}`); } }} /></Modal>
   </>;
 }

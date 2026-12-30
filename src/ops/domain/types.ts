@@ -204,7 +204,8 @@ export interface CollectionTour extends Base {
   actualReturn: string | null;
   status: TourStatus;
   destination: string;
-  wasteType: 'household' | 'bulky' | 'green' | 'inert' | 'mixed';
+  /** Code of a configurable waste category. */
+  wasteType: string;
   exceptions: TourException[];
   completedBy: string | null;
   verifiedBy: string | null;
@@ -215,12 +216,19 @@ export interface CollectionTour extends Base {
   returnReason: string;
   notes: string;
 }
-export type QuantityKind = 'ESTIMATED' | 'MEASURED' | 'WEIGHBRIDGE';
+/** Only `MANUAL` is recorded now; the other kinds label past records. */
+export type QuantityKind = 'MANUAL' | 'ESTIMATED' | 'MEASURED' | 'WEIGHBRIDGE';
+export type WasteStatus = 'RECORDED' | 'APPROVED' | 'VOID';
 export interface WasteRecord extends Base {
-  tourId: string;
+  ref?: string;
+  tourId: string | null;
   kind: QuantityKind;
   quantity: number;
-  unit: 't' | 'm3';
+  unit: 'kg' | 't' | 'm3';
+  /** The weight in kilograms, the only figure used in calculations; null for a past volume. */
+  quantityKg?: number | null;
+  categoryId?: string | null; centerId?: string | null; vehicleId?: string | null; driverId?: string | null; communeId?: string | null; sectorId?: string | null;
+  notes?: string; status?: WasteStatus; approvedBy?: string | null; approvedAt?: string | null; voidReason?: string;
   grossT: number | null;
   tareT: number | null;
   weighbridgeRef: string;

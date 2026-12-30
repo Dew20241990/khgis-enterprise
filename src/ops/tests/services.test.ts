@@ -156,15 +156,15 @@ describe('C. waste collection without QR codes', () => {
     await completeTour(b.db, t.id);
     b.as('supervisor');
     await refused(verifyTour(b.db, t.id), 'TOUR_NO_UNLOADING');
-    await recordWaste(b.db, t.id, { kind: 'ESTIMATED', quantity: 5, destination: 'CET' });
-    await recordWaste(b.db, t.id, { kind: 'WEIGHBRIDGE', grossT: 14.52, tareT: 9.1, weighbridgeRef: 'BP-1', destination: 'CET' });
+    await recordWaste(b.db, t.id, { quantity: 5, destination: 'CET' });
+    await recordWaste(b.db, t.id, { quantity: 420, unit: 'kg', destination: 'CET' });
     await verifyTour(b.db, t.id);
     b.as('dispatcher');
     await closeTour(b.db, t.id);
     await refused(closeTour(b.db, t.id), 'ALREADY_CLOSED');
     expect(b.s.interventions.every((x) => x.status === 'VERIFIED')).toBe(true);
-    expect(tourTonnage(b.s.waste, t.id)).toEqual({ kind: 'WEIGHBRIDGE', tonnes: 5.42 });
-    expect(cleanlinessMetrics(b.s)).toMatchObject({ tours: 1, completedTours: 1, interventions: 3, tonnes: { WEIGHBRIDGE: 5.42, MEASURED: 0, ESTIMATED: 0 } });
+    expect(tourTonnage(b.s.waste, t.id)).toBe(5.42);
+    expect(cleanlinessMetrics(b.s)).toMatchObject({ tours: 1, completedTours: 1, interventions: 3, waste: { tonnes: 5.42, records: 2 } });
   });
   it('follows the declared order of statuses', async () => {
     const t = await planTour(b.db, plan(s.sector.id));
@@ -181,13 +181,18 @@ describe('C. waste collection without QR codes', () => {
     await refused(assignTour(b.db, t2.id, { ...crew(s), vehicleId: s.truck2.id }), 'DRIVER_BUSY');
     await refused(assignTour(b.db, t2.id, { ...crew(s), vehicleId: s.truck2.id, driverId: s.collector.id }), 'DRIVER_FUNCTION');
   });
-  it('requires a complete, unique weighbridge ticket', async () => {
+  it('accepts typed quantities only', async () => {
     const t = await runningTour();
-    await refused(recordWaste(b.db, t.id, { kind: 'WEIGHBRIDGE', quantity: 5, destination: 'CET' }), 'WEIGHBRIDGE_DATA');
-    await refused(recordWaste(b.db, t.id, { kind: 'WEIGHBRIDGE', grossT: 9, tareT: 10, weighbridgeRef: 'X', destination: 'CET' }), 'WEIGHBRIDGE_DATA');
-    await recordWaste(b.db, t.id, { kind: 'WEIGHBRIDGE', grossT: 12, tareT: 9, weighbridgeRef: 'BP-9', destination: 'CET' });
-    await refused(recordWaste(b.db, t.id, { kind: 'WEIGHBRIDGE', grossT: 12, tareT: 9, weighbridgeRef: 'bp-9', destination: 'CET' }), 'WEIGHBRIDGE_DUPLICATE');
-    await refused(recordWaste(b.db, t.id, { kind: 'MEASURED', quantity: 0, destination: 'CET' }), 'QUANTITY_INVALID');
+    await refused(recordWaste(b.db, t.id, { kind: 'WEIGHBRIDGE', quantity: 5, destination: 'CET' }), 'WEIGHBRIDGE_DISABLED');
+    await refused(recordWaste(b.db, t.id, { quantity: 0, destination: 'CET' }), 'QUANTITY_INVALID');
+    await refused(recordWaste(b.db, t.id, { quantity: 101, destination: 'CET' }), 'QUANTITY_INVALID');
+    expect(tourTonnage(b.s.waste, t.id)).toBeNull();
+  });
+  it('keeps past records readable and never counts one tour twice', () => {
+    const w = (x: object) => ({ id: '1', tourId: 'a', kind: 'MANUAL', quantity: 1, unit: 't', at: '2026-01-01', ...x }) as never;
+    expect(tourTonnage([w({ kind: 'ESTIMATED', quantity: 6 }), w({ kind: 'WEIGHBRIDGE', quantity: 5.42 })], 'a')).toBe(5.42);
+    expect(tourTonnage([w({ kind: 'WEIGHBRIDGE', quantity: 5 }), w({ quantity: 2000, unit: 'kg', quantityKg: 2000 }), w({ status: 'VOID', quantity: 9 })], 'a')).toBe(7);
+    expect(tourTonnage([w({ kind: 'MEASURED', unit: 'm3', quantity: 8 })], 'a')).toBeNull();
   });
   it('handles breakdowns, returned tours and cancellations', async () => {
     const t = await runningTour();
@@ -207,7 +212,7 @@ describe('C. waste collection without QR codes', () => {
     const t = await runningTour();
     b.as('supervisor');
     await recordStop(b.db, t.id, { clientKey: key(), opType: 'collection', targetType: null, targetId: null });
-    await recordWaste(b.db, t.id, { kind: 'ESTIMATED', quantity: 3, destination: 'CET' });
+    await recordWaste(b.db, t.id, { quantity: 3, destination: 'CET' });
     await completeTour(b.db, t.id);
     await refused(verifyTour(b.db, t.id), 'SELF_APPROVAL');
   });

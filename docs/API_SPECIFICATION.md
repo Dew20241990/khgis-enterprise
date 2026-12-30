@@ -15,6 +15,7 @@ Base path `/api/v1`, JSON, camelCase. Times are ISO 8601 UTC; dates `YYYY-MM-DD`
 | Territory | `POST /sectors`, `/sectors/{id}/split`, `/sectors/merge`; `PUT /sectors/{id}`, `/sectors/{id}/boundary`, `/communes/{id}/boundary`; `POST /communes/{id}/confirm`; `GET /communes/{id}/uncovered` |
 | Registers | `POST`, `PUT` `/points`, `/vehicles`, `/equipment`, `/lighting`, `/green`; `PUT /green/{id}/boundary` |
 | Tours | `POST /tours`, `PUT /tours/{id}`; `POST /tours/{id}/` `assign`, `start`, `stops`, `incidents`, `waste`, `complete`, `verify`, `return`, `close`, `cancel` |
+| Waste | `POST /waste` (tour optional), `PUT /waste/{id}`, `POST /waste/{id}/` `approve`, `void`, `corrections`, `corrections/void`; `POST /waste-corrections/{id}/decide`; `POST`, `PUT` `/waste-categories`, `/centers`. `POST /tours/{id}/waste` takes the same body. Any weighbridge member is refused with `WEIGHBRIDGE_DISABLED` |
 | Containers | `POST /containers` (batch), `/containers/ready`, `/containers/distribute`; `POST /containers/{id}/` `install`, `activate`, `status`, `replace`; `POST /qr-codes`, `/qr-codes/printed` |
 | Evidence | `POST /files?category=` (raw image), `GET /files/{id}`, `POST /interventions`, `/interventions/{id}/verify` |
 | Work orders | `POST /orders`; `POST /orders/{id}/` `validate`, `issue`, `assign`, `start`, `submit`, `verify`, `close`, `cancel`; `POST /plans`, `/plans/{id}/status`, `/plans/issue-due` |

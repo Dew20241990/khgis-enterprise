@@ -16,7 +16,7 @@ public static partial class Errors
     {
         ["assignment_conflict"] = "ASSIGNMENT_CONFLICT", ["teams_leader_is_member"] = "LEADER_NOT_MEMBER", ["tour_vehicle_busy"] = "VEHICLE_BUSY", ["tour_driver_busy"] = "DRIVER_BUSY",
         ["tour_crew_complete"] = "TOUR_NOT_READY", ["tour_no_self_approval"] = "SELF_APPROVAL", ["intervention_no_self_approval"] = "SELF_APPROVAL", ["order_no_self_approval"] = "SELF_APPROVAL",
-        ["tour_target_once"] = "POINT_ALREADY_RECORDED", ["interventions_client_key_key"] = "DUPLICATE_SUBMISSION", ["weighbridge_ticket_uq"] = "WEIGHBRIDGE_DUPLICATE", ["evidence_same_image"] = "PHOTO_SAME",
+        ["tour_target_once"] = "POINT_ALREADY_RECORDED", ["interventions_client_key_key"] = "DUPLICATE_SUBMISSION", ["waste_no_self_approval"] = "SELF_APPROVAL", ["correction_no_self_approval"] = "SELF_APPROVAL", ["correction_one_pending"] = "CORRECTION_PENDING", ["evidence_same_image"] = "PHOTO_SAME",
         ["intervention_evidence_file_id_key"] = "PHOTO_SAME", ["order_duplicate_open"] = "DUPLICATE_OPEN_ORDER", ["container_in_service_is_proven"] = "LOCATION_REQUIRED", ["qr_codes_pkey"] = "QR_EXISTS",
         ["qr_codes_container_id_key"] = "QR_EXISTS", ["qr_codes_lighting_id_key"] = "QR_EXISTS", ["qr_codes_green_id_key"] = "QR_EXISTS",
     };
@@ -50,7 +50,7 @@ public static partial class Errors
         "SERVER_BUSY" or "DATABASE_UNAVAILABLE" => 503,
         "UNEXPECTED" => 500,
         "STORAGE_CONFLICT" or "STALE_RECORD" or "STALE_GEOMETRY" or "INVALID_TRANSITION" or "ALREADY_CLOSED" or "DUPLICATE_CODE" or "DUPLICATE_SUBMISSION" or "DUPLICATE_OPEN_ORDER" or "POINT_ALREADY_RECORDED"
-            or "WEIGHBRIDGE_DUPLICATE" or "QR_EXISTS" or "VEHICLE_BUSY" or "DRIVER_BUSY" or "ASSIGNMENT_CONFLICT" or "VEHICLE_CONFLICT" or "EMPLOYEE_CONFLICT" or "GEOM_OVERLAP" => 409,
+            or "WASTE_DUPLICATE" or "CORRECTION_PENDING" or "CORRECTION_DECIDED" or "CORRECTION_REQUIRED" or "WASTE_LOCKED" or "QR_EXISTS" or "VEHICLE_BUSY" or "DRIVER_BUSY" or "ASSIGNMENT_CONFLICT" or "VEHICLE_CONFLICT" or "EMPLOYEE_CONFLICT" or "GEOM_OVERLAP" => 409,
         _ => 422,
     };
 

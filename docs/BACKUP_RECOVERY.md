@@ -14,6 +14,10 @@ docker compose --profile tools run --rm tools verify /backups/<date-time>
 ```
 Copy `deploy/backups` **and `deploy/.env`** to another machine or disk each day. A backup on the same server does not survive its loss.
 
+## Before a database migration
+
+The `migrate` service makes and checks a backup by itself when a new migration is pending on a database already in use, and stops if the backup fails. `backend/database/tests/upgrade.sh` proves on a database with older records that the backup restores and that no earlier row is lost or changed.
+
 ## Restore on a new or emptied server
 
 `restore` refuses a database or a files folder that is not empty, so it cannot overwrite live records.

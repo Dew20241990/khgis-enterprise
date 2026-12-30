@@ -8,7 +8,6 @@ public static class TourModule
 {
     public sealed record Plan(DateOnly? Date, Guid SectorId, string? PlannedDeparture, Guid[]? PointIds, JsonElement? Route, string? Destination, string? WasteType, string? Notes);
     public sealed record Crew(Guid VehicleId, Guid DriverId, Guid TeamId, Guid LeaderId, Guid[]? MemberIds);
-    public sealed record Waste(string? Kind, decimal? Quantity, string? Unit, decimal? GrossT, decimal? TareT, string? WeighbridgeRef, string? Destination, DateTimeOffset? At, Guid? PhotoId);
     public sealed record Incident(string? Type, string? Note, Guid? ReplacementVehicleId);
     public sealed record ReasonBody(string? Reason);
 
@@ -40,7 +39,9 @@ public static class TourModule
         var s = tx.Lock("sectors", r.SectorId);
         if (s["status"] != "ACTIVE") throw new OpsException("SECTOR_NOT_ACTIVE", ("code", s["code"]));
         string? route = r.Route is { ValueKind: JsonValueKind.Object } g ? g.GetRawText() : null;
-        object?[] v = [day, r.SectorId, s["code"], s["geometry_version"], route, Check.Time(r.PlannedDeparture, "plannedDeparture"), Check.Opt(r.Destination, "destination", 200), Check.Of(r.WasteType ?? "household", "wasteType", "household", "bulky", "green", "inert", "mixed"), Check.Opt(r.Notes, "notes")];
+        var waste = Check.Text(r.WasteType ?? "household", "wasteType", 40);
+        if (!tx.Is("SELECT EXISTS (SELECT 1 FROM ops.waste_categories WHERE code = $1 AND (status = 'ACTIVE' OR EXISTS (SELECT 1 FROM ops.collection_tours WHERE id = $2::uuid AND waste_type = $1)))", waste, id)) throw new OpsException("INVALID_VALUE", ("field", "wasteType"));
+        object?[] v = [day, r.SectorId, s["code"], s["geometry_version"], route, Check.Time(r.PlannedDeparture, "plannedDeparture"), Check.Opt(r.Destination, "destination", 200), waste, Check.Opt(r.Notes, "notes")];
         if (id is { } i)
         {
             Status(tx.Lock("collection_tours", i), "PLANNED", "ASSIGNED");
@@ -90,19 +91,7 @@ public static class TourModule
             if (r.ReplacementVehicleId is { } v) { CheckVehicle(tx, v, t); tx.Exec("UPDATE ops.collection_tours SET vehicle_id=$2 WHERE id=$1", id, v); }
             tx.Exec("INSERT INTO ops.tour_exceptions (tour_id, type, note, from_vehicle_id, to_vehicle_id, by_user) VALUES ($1,$2,$3,$4,$5,$6)", id, Check.Of(r.Type, "type", "breakdown", "road_blocked", "weather", "staff", "other"), note, t["vehicle_id"], r.ReplacementVehicleId, tx.Me.Id);
         }));
-        api.MapPost("/tours/{id:guid}/waste", (Guid id, Waste r, HttpContext c) => c.Command("waste.record", "unload", tx =>
-        {
-            Status(tx.Lock("collection_tours", id), "IN_PROGRESS", "COMPLETED");
-            var kind = Check.Of(r.Kind, "kind", "ESTIMATED", "MEASURED", "WEIGHBRIDGE");
-            var place = Check.Text(r.Destination, "destination", 200); string? ticket = null; var at = r.At ?? DateTimeOffset.UtcNow;
-            if (kind == "WEIGHBRIDGE")
-            {
-                if (string.IsNullOrWhiteSpace(r.WeighbridgeRef) || r.GrossT is null || r.TareT is null || r.TareT <= 0 || r.GrossT <= r.TareT || r.GrossT - r.TareT > 100) throw new OpsException("WEIGHBRIDGE_DATA");
-                ticket = tx.Scalar("INSERT INTO ops.weighbridge_records (ticket_ref, destination, gross_t, tare_t, weighed_at, created_by) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id", r.WeighbridgeRef.Trim(), place, r.GrossT, r.TareT, at, tx.Me.Id);
-            }
-            else if (r.Quantity is not (> 0 and <= 100)) throw new OpsException("QUANTITY_INVALID");
-            return tx.Doc("waste", tx.Scalar("INSERT INTO ops.waste_records (tour_id, kind, quantity, unit, weighbridge_id, destination, at, file_id, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id", id, kind, ticket is null ? r.Quantity : null, ticket is null ? r.Unit ?? "t" : "t", ticket, place, at, r.PhotoId, tx.Me.Id)!);
-        }));
+        api.MapPost("/tours/{id:guid}/waste", (Guid id, WasteModule.Entry r, HttpContext c) => c.Command("waste.record", "unload", tx => WasteModule.Record(tx, r with { TourId = id })));
         api.MapPost("/tours/{id:guid}/complete", (Guid id, HttpContext c) => Step(c, id, "tour.operate", "complete", (tx, t) =>
         {
             Status(t, "IN_PROGRESS");
@@ -129,7 +118,7 @@ public static class TourModule
         api.MapPost("/tours/{id:guid}/cancel", (Guid id, ReasonBody r, HttpContext c) => Step(c, id, "tour.manage", "cancel", (tx, t) =>
         {
             Status(t, "PLANNED", "ASSIGNED", "IN_PROGRESS");
-            if (tx.Is("SELECT EXISTS (SELECT 1 FROM ops.interventions WHERE tour_id = $1) OR EXISTS (SELECT 1 FROM ops.waste_records WHERE tour_id = $1)", id)) throw new OpsException("TOUR_HAS_OPERATIONS");
+            if (tx.Is("SELECT EXISTS (SELECT 1 FROM ops.interventions WHERE tour_id = $1) OR EXISTS (SELECT 1 FROM ops.waste_records WHERE tour_id = $1 AND status <> 'VOID')", id)) throw new OpsException("TOUR_HAS_OPERATIONS");
             tx.Exec("UPDATE ops.collection_tours SET status='CANCELLED', cancel_reason=$2 WHERE id=$1", id, Check.Reason(r.Reason));
         }));
     }

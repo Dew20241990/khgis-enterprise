@@ -6,30 +6,33 @@ import { ApiError, api, isNetwork, refreshSession, setConnection, setToken, useC
 import { device } from './localdb';
 
 export type Permission = 'ops.view' | 'report.view' | 'audit.view' | 'user.manage' | 'geo.import' | 'sector.manage' | 'team.manage' | 'assignment.manage' | 'point.manage' | 'container.manage' | 'container.deploy' | 'asset.manage'
-  | 'tour.manage' | 'tour.operate' | 'waste.record' | 'field.submit' | 'field.verify' | 'order.report' | 'order.manage' | 'order.execute' | 'order.verify' | 'fleet.manage' | 'gps.manage' | 'data.admin';
+  | 'tour.manage' | 'tour.operate' | 'waste.record' | 'waste.approve' | 'waste.configure' | 'field.submit' | 'field.verify' | 'order.report' | 'order.manage' | 'order.execute' | 'order.verify' | 'fleet.manage' | 'gps.manage' | 'data.admin';
 export interface CommuneRow { id: string; dairaId: string; nameAr: string; nameFr: string; dairaAr: string; dairaFr: string; membershipStatus: 'PENDING' | 'CONFIRMED'; membershipSource: string }
 export interface UserRow { id: string; username: string; displayName: string; isActive: boolean; mustChangePassword: boolean; lockedUntil: string | null; lastLoginAt: string | null; roles: string[] }
 export interface RoleRow { code: string; nameAr: string; nameFr: string; nameEn: string; permissions: string[] }
 export interface Notice { id: string; kind: string; level: 'critical' | 'warning' | 'info'; subject: string; link: string; createdAt: string; readAt: string | null }
 /** Records carry the row version used to detect that someone else changed them. */
 export type Versioned<T> = T & { version?: string };
-export interface Data extends State { communes: CommuneRow[]; users: UserRow[]; roles: RoleRow[]; notices: Notice[] }
+export interface WasteCategory { id: string; code: string; nameAr: string; nameFr: string; nameEn: string; status: 'ACTIVE' | 'INACTIVE'; official: boolean; position: number; version: string }
+export interface Center { id: string; code: string; nameAr: string; nameFr: string; communeId: string | null; lat: number | null; lng: number | null; locationSource: string; status: 'ACTIVE' | 'INACTIVE'; notes: string; version: string }
+export interface WasteCorrection { id: string; ref: string; wasteId: string; kind: 'CHANGE' | 'VOID'; before: Record<string, unknown>; after: Record<string, unknown>; reason: string; status: 'PENDING' | 'APPROVED' | 'REJECTED'; requestedBy: string; decidedBy: string | null; decidedAt: string | null; decisionNote: string; createdAt: string }
+export interface Data extends State { wasteCategories: WasteCategory[]; centers: Center[]; wasteCorrections: WasteCorrection[]; communes: CommuneRow[]; users: UserRow[]; roles: RoleRow[]; notices: Notice[] }
 type Resource = Exclude<keyof Data, 'notices'>;
 
 type Phase = 'starting' | 'anonymous' | 'password' | 'loading' | 'ready';
 interface Session { phase: Phase; user: Profile | null; data: Data; /** True when the screens show a copy kept on this device. */ cached: boolean; cachedAt: string | null }
-const blank = (): Data => ({ ...emptyState(), communes: [], users: [], roles: [], notices: [] });
+const blank = (): Data => ({ ...emptyState(), communes: [], users: [], roles: [], notices: [], wasteCategories: [], centers: [], wasteCorrections: [] });
 export const useSession = create<Session>(() => ({ phase: 'starting', user: null, data: blank(), cached: false, cachedAt: null }));
 export const can = (p: Permission): boolean => useSession.getState().user?.permissions.includes(p) ?? false;
 
 const NEEDS: Partial<Record<Resource, Permission>> = { audit: 'audit.view', users: 'user.manage', roles: 'user.manage', fuel: 'report.view', gpsDevices: 'report.view' };
-const RESOURCES: readonly Resource[] = ['communes', 'communeBoundaries', 'sectors', 'sectorVersions', 'employees', 'teams', 'assignments', 'vehicles', 'gpsDevices', 'vehicleLocations', 'fuel', 'equipment', 'points', 'containers', 'qrCodes', 'tours', 'waste', 'interventions', 'workOrders', 'plans', 'lighting', 'green', 'users', 'roles'];
+const RESOURCES: readonly Resource[] = ['communes', 'communeBoundaries', 'sectors', 'sectorVersions', 'employees', 'teams', 'assignments', 'vehicles', 'gpsDevices', 'vehicleLocations', 'fuel', 'equipment', 'points', 'containers', 'qrCodes', 'tours', 'waste', 'wasteCorrections', 'wasteCategories', 'centers', 'interventions', 'workOrders', 'plans', 'lighting', 'green', 'users', 'roles'];
 /** Growing journals are loaded for the last 400 days; older entries stay on the server. */
 const RECENT: readonly Resource[] = ['interventions', 'waste', 'vehicleLocations', 'fuel'];
 /** Server table named by the change feed → resources to reload. */
 const TABLES: Record<string, Resource[]> = {
   employees: ['employees'], teams: ['teams'], sectors: ['sectors', 'sectorVersions'], sector_assignments: ['assignments'], vehicles: ['vehicles'], gps_devices: ['gpsDevices'], vehicle_positions: ['vehicleLocations'], fuel_records: ['fuel'], equipment: ['equipment'],
-  collection_points: ['points'], containers: ['containers'], lighting_assets: ['lighting'], green_spaces: ['green'], qr_codes: ['qrCodes'], collection_tours: ['tours'], tour_exceptions: ['tours'], weighbridge_records: ['waste'], waste_records: ['waste'],
+  collection_points: ['points'], containers: ['containers'], lighting_assets: ['lighting'], green_spaces: ['green'], qr_codes: ['qrCodes'], collection_tours: ['tours'], tour_exceptions: ['tours'], waste_records: ['waste'], waste_corrections: ['wasteCorrections'], waste_categories: ['wasteCategories'], unloading_centers: ['centers'],
   work_orders: ['workOrders'], maintenance_records: ['workOrders'], maintenance_plans: ['plans'], interventions: ['interventions', 'workOrders'], communes: ['communes'], commune_boundaries: ['communeBoundaries'], users: ['users'], roles: ['roles'],
 };
 
