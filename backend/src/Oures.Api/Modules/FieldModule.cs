@@ -44,7 +44,7 @@ public static class FieldModule
             else
             {
                 target = r.TargetId ?? throw new OpsException("REQUIRED", ("field", "targetId")); column = t.Column;
-                var row = tx.Lock(t.Table, target.Value);
+                var row = MapModule.Live(t.Table, tx.Lock(t.Table, target.Value));
                 if (r.TargetType is not ("vehicle" or "equipment")) sector = row["sector_id"];
                 if (r.TargetType == "container" && !(r.OpType is "collection" or "washing" ? new[] { "INSTALLED", "ACTIVE" } : ["INSTALLED", "ACTIVE", "MAINTENANCE", "DAMAGED", "MISSING"]).Contains(row["status"])) throw new OpsException("CONTAINER_NOT_IN_SERVICE", ("code", row["code"]));
             }

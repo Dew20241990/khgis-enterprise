@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Pencil, Plus, QrCode } from 'lucide-react';
 import { EnterpriseDataTable, Modal, PageHeader, type EnterpriseColumn } from '@/components/ui';
 import type { TranslationKey } from '@/i18n/translations';
+import { inUse } from '@/ops/domain/metrics';
 import { isSpot, REGISTRY, type RegistryName } from '@/ops/domain/fields';
 import type { Collections, GreenSpace, LightingAsset, State, Vehicle } from '@/ops/domain/types';
 import { useVehicleActions, GreenBoundary } from './AssetActions';
@@ -19,18 +20,19 @@ interface Props<N extends RegistryName> { name: N; title: TranslationKey; subtit
 function Register<N extends RegistryName>({ name, title, subtitle, columns, rows, initial, actions, facts, above, bare }: Props<N>) {
   const l = useL(); const data = useData(); const ref = useRef_(); const spec = REGISTRY[name]; const manage = usePermission(spec.permission as Permission); const { act } = useAct(); const accounts = usePermission('user.manage');
   const [edit, setEdit] = useState<Rec<N> | 'new' | null>(null); const [openId, setOpenId] = useState<string | null>(null);
-  const list = rows ?? ((data as State)[name] as unknown as Rec<N>[]); const open = ((data as State)[name] as unknown as Rec<N>[]).find((r) => r.id === openId) ?? null;
+  const [old, setOld] = useState(false); const every = rows ?? ((data as State)[name] as unknown as Rec<N>[]); const archived = every.filter((r) => !inUse(r)).length; const list = every.filter((r) => inUse(r) !== old); const open = ((data as State)[name] as unknown as Rec<N>[]).find((r) => r.id === openId) ?? null;
   // Linking an account decides who may approve what: only those who manage accounts see that field.
   const fields = (spec.fields as readonly Field[]).filter((f) => f.kind !== 'photos' && (f.key !== 'username' || accounts));
-  const keep = (r: Rec<N>): Values => { const o: Values = {}; for (const f of spec.fields as readonly Field[]) if (f.kind === 'location') { const x = r as unknown as Values; o.lat = x.lat; o.lng = x.lng; o.locationSource = x.locationSource; } else if (f.kind !== 'photos') o[f.key] = (r as unknown as Values)[f.key]; return o; };
+  const keep = (r: Rec<N>): Values => { const o: Values = {}; for (const f of spec.fields as readonly Field[]) if (f.kind === 'location') { const x = r as unknown as Values; o.lat = x.lat; o.lng = x.lng; o.locationSource = x.locationSource; } else if (f.kind !== 'photos') o[f.key] = (r as unknown as Values)[f.key]; if (name === 'lighting') o.streetId = (r as unknown as Values).streetId; return o; };
   const save = async (v: Values) => { const base = edit === 'new' || !edit ? {} : keep(edit); const ok = await act(() => (edit === 'new' ? api.post(`/${name}`, v) : api.put(`/${name}/${(edit as Rec<N>).id}`, { ...base, ...v, version: (edit as Rec<N>).version }))); if (ok) setEdit(null); };
   const show = (f: Field, r: Values): ReactNode => { const v = r[f.key]; switch (f.kind) { case 'enum': return <Pill group={f.enumName ?? ''} code={v as string} />; case 'ref': return ref(f.coll!, v as string); case 'refs': return l.list((v as string[]).map((id) => ref(f.coll!, id))) || '—'; case 'commune': return ref('communes', v as string); case 'date': return l.date(v as string); case 'number': return l.num(v as number); case 'location': return r.lat === null ? '—' : <span dir="ltr">{Number(r.lat).toFixed(6)}, {Number(r.lng).toFixed(6)} <span className="text-ink-500">({l.e('locationSource', r.locationSource as string)})</span></span>; default: return (v as string) || '—'; } };
   const add = manage && <Btn kind="primary" icon={<Plus className="h-4 w-4" />} onClick={() => setEdit('new')}>{l.t('c.add')}</Btn>;
   return <>
     {bare ? <div className="mb-3 flex justify-end">{add}</div> : <PageHeader title={l.t(title)} subtitle={subtitle && l.t(subtitle)} actions={add} />}
     {above}
+    {archived > 0 && <label className="mb-3 flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-brand-600" checked={old} onChange={(e) => setOld(e.target.checked)} />{l.t('m.archivedOnly', { n: archived })}</label>}
     <EnterpriseDataTable<Rec<N>> key={name} rows={list} rowKey={(r) => r.id} columns={columns} selectable={false} exportName={name} onRowClick={(r) => setOpenId(r.id)} emptyText={l.t('c.emptyRegister')} />
-    <Modal open={!!open && !edit} onClose={() => setOpenId(null)} title={open ? [open.code, 'nameAr' in open ? l.name(open as never) : ''].filter(Boolean).join(' · ') : ''} size="lg" footer={open && <>{actions?.(open)}{manage && <Btn icon={<Pencil className="h-4 w-4" />} onClick={() => setEdit(open)}>{l.t('edit')}</Btn>}</>}>
+    <Modal open={!!open && !edit} onClose={() => setOpenId(null)} title={open ? [open.code, 'nameAr' in open ? l.name(open as never) : ''].filter(Boolean).join(' · ') : ''} size="lg" footer={open && <>{actions?.(open)}{manage && inUse(open) && <Btn icon={<Pencil className="h-4 w-4" />} onClick={() => setEdit(open)}>{l.t('edit')}</Btn>}</>}>
       {open && <Facts items={[...(facts?.(open) ?? []), ...fields.filter((f) => f.key !== 'code').map((f): [string, ReactNode] => [l.t(`of.${f.key}` as TranslationKey), show(f, open as unknown as Values)])]} />}
     </Modal>
     <Modal open={!!edit} onClose={() => setEdit(null)} title={edit === 'new' ? l.t('c.add') : l.t('edit')} size="lg">{edit && <Form fields={fields} initial={edit === 'new' ? { status: (spec.defaults as Values).status, irrigation: 'none', ...initial } : keep(edit)} onSubmit={save} onCancel={() => setEdit(null)} />}</Modal>

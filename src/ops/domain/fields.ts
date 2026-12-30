@@ -75,7 +75,7 @@ export const REGISTRY = {
   }),
   lighting: spec({
     coll: 'lighting', permission: 'asset.manage', prefix: 'OU-NAD-EP', pad: 6,
-    fields: [code, text('poleRef'), text('lampRef'), en('poleType', 'poleType', ['steel', 'concrete', 'wood', 'wall', 'other']), en('lampTech', 'lampTech', ['led', 'sodium', 'mercury', 'halide', 'solar', 'other']), num('powerW', 0, 5000), commune, ref('sectorId', 'sectors', activeSector),
+    fields: [code, text('poleRef'), text('lampRef'), en('poleType', 'poleType', ['steel', 'concrete', 'wood', 'wall', 'other']), en('lampTech', 'lampTech', ['led', 'sodium', 'mercury', 'halide', 'solar', 'other']), num('powerW', 0, 5000), en('poleCondition', 'poleCondition', ['UNVERIFIED', 'GOOD', 'DAMAGED', 'LEANING', 'MISSING'], false), commune, ref('sectorId', 'sectors', activeSector),
       { key: 'location', kind: 'location' }, { key: 'installedOn', kind: 'date', empty: null }, ref('teamId', 'teams', teamOf('lighting')), notes],
     defaults: { condition: 'UNVERIFIED', conditionVerifiedAt: null },
   }),

@@ -13,6 +13,7 @@ public static class GeographyModule
     public sealed record Split(double[][]? Line, Part[]? Parts);
     public sealed record Merge(Guid[]? SectorIds, Part? Part);
     public sealed record CommuneImport(JsonElement? Geometry, string? Source, string? FileName, bool? Verified);
+    public sealed record Withdrawal(string? Reason);
     public sealed record Membership(string? Source);
 
     /// <summary>Validated WGS 84 area as EWKT, on a 1 cm grid so shared borders match exactly.</summary>
@@ -108,6 +109,11 @@ public static class GeographyModule
             tx.Exec("UPDATE geo.commune_boundaries SET status = 'REPLACED' WHERE commune_id = $1 AND status <> 'REPLACED'", id);
             var made = tx.Scalar("INSERT INTO geo.commune_boundaries (commune_id, geom, source, file_name, status, imported_by) VALUES ($1,$2::geometry,$3,$4,$5,$6) RETURNING id", id, geom, Check.Text(r.Source, "source", 300), Check.Opt(r.FileName, "fileName", 200), r.Verified == true ? "VERIFIED" : "PENDING", tx.Me.Id)!;
             return tx.Doc("communeBoundaries", made);
+        }));
+        api.MapPost("/communes/{id}/boundary/archive", (string id, Withdrawal r, HttpContext c) => c.Command("geo.import", "archive", tx =>
+        {
+            if (tx.Exec("UPDATE geo.commune_boundaries SET status = 'REPLACED', withdrawn_reason = $2 WHERE commune_id = $1 AND status <> 'REPLACED'", id, Check.Reason(r.Reason)) == 0) throw new OpsException("NOT_FOUND");
+            return tx.Doc("communes", id);
         }));
         api.MapPost("/communes/{id}/confirm", (string id, Membership r, HttpContext c) => c.Command("geo.import", "validate", tx =>
         {

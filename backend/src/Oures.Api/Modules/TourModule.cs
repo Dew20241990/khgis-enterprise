@@ -6,7 +6,7 @@ namespace Oures.Api.Modules;
 
 public static class TourModule
 {
-    public sealed record Plan(DateOnly? Date, Guid SectorId, string? PlannedDeparture, Guid[]? PointIds, JsonElement? Route, string? Destination, string? WasteType, string? Notes);
+    public sealed record Plan(DateOnly? Date, Guid SectorId, string? PlannedDeparture, Guid[]? PointIds, JsonElement? Route, string? Destination, string? WasteType, string? Notes, Guid? RouteId);
     public sealed record Crew(Guid VehicleId, Guid DriverId, Guid TeamId, Guid LeaderId, Guid[]? MemberIds);
     public sealed record Incident(string? Type, string? Note, Guid? ReplacementVehicleId);
     public sealed record ReasonBody(string? Reason);
@@ -38,7 +38,8 @@ public static class TourModule
         var day = r.Date ?? throw new OpsException("REQUIRED", ("field", "date"));
         var s = tx.Lock("sectors", r.SectorId);
         if (s["status"] != "ACTIVE") throw new OpsException("SECTOR_NOT_ACTIVE", ("code", s["code"]));
-        string? route = r.Route is { ValueKind: JsonValueKind.Object } g ? g.GetRawText() : null;
+        // A saved route supplies its line; its later changes do not alter past tours.
+        string? route = r.RouteId is { } rid ? tx.Scalar("SELECT ST_AsGeoJSON(ST_GeometryN(ST_LineMerge(geom), 1), 7) FROM ops.routes WHERE id = $1 AND archived_at IS NULL", rid) ?? throw new OpsException("INVALID_REFERENCE") : r.Route is { ValueKind: JsonValueKind.Object } g ? g.GetRawText() : null;
         var waste = Check.Text(r.WasteType ?? "household", "wasteType", 40);
         if (!tx.Is("SELECT EXISTS (SELECT 1 FROM ops.waste_categories WHERE code = $1 AND (status = 'ACTIVE' OR EXISTS (SELECT 1 FROM ops.collection_tours WHERE id = $2::uuid AND waste_type = $1)))", waste, id)) throw new OpsException("INVALID_VALUE", ("field", "wasteType"));
         object?[] v = [day, r.SectorId, s["code"], s["geometry_version"], route, Check.Time(r.PlannedDeparture, "plannedDeparture"), Check.Opt(r.Destination, "destination", 200), waste, Check.Opt(r.Notes, "notes")];
@@ -49,6 +50,7 @@ public static class TourModule
             tx.Exec("DELETE FROM ops.tour_points WHERE tour_id = $1", i);
         }
         else id = Guid.Parse(tx.Scalar("INSERT INTO ops.collection_tours (day, sector_id, sector_code, sector_version, route, planned_departure, destination, waste_type, notes, ref, created_by) VALUES ($1,$2,$3,$4,ST_SetSRID(ST_GeomFromGeoJSON($5),4326),$6,$7,$8,$9,$10,$11) RETURNING id", [.. v, tx.Ref($"TRN-{day.Year}", 5), tx.Me.Id])!);
+        tx.Exec("UPDATE ops.collection_tours SET route_id = $2::uuid WHERE id = $1 AND route_id IS DISTINCT FROM $2::uuid", id, r.RouteId);
         tx.Exec("INSERT INTO ops.tour_points (tour_id, point_id, position) SELECT $1, p, n FROM unnest($2::uuid[]) WITH ORDINALITY x(p, n)", id, (r.PointIds ?? []).Distinct());
         return tx.Doc("tours", id);
     }

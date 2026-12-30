@@ -111,6 +111,18 @@ SELECT pg_temp.refuses('identical before and after image', $$INSERT INTO ops.int
 INSERT INTO ops.work_orders (ref,activity,origin,op_type,title,point_id,priority) VALUES ('O1','cleanliness','report','cleanup','t',pg_temp.u(51),'high');
 SELECT pg_temp.refuses('duplicate open work order', $$INSERT INTO ops.work_orders (ref,activity,origin,op_type,title,point_id,priority) VALUES ('O2','cleanliness','report','cleanup','t',pg_temp.u(51),'high')$$, 'order_duplicate_open');
 SELECT pg_temp.refuses('work order skipping steps', $$UPDATE ops.work_orders SET status='CLOSED'$$, 'INVALID_TRANSITION');
+SELECT pg_temp.refuses('deleting a map record without announcing it', $$DELETE FROM ops.collection_points WHERE id=pg_temp.u(51)$$, 'DELETE_FORBIDDEN');
+SELECT set_config('ops.delete', pg_temp.u(51)::text, false);
+SELECT pg_temp.refuses('deleting a point used by a tour or an operation', $$DELETE FROM ops.collection_points WHERE id=pg_temp.u(51)$$, 'foreign key|fkey');
+INSERT INTO ops.map_assets (id,code,name_ar,commune_id,geom,source) VALUES (pg_temp.u(97),'A1','x','khenchela',ST_SetSRID(ST_Point(7.1,35.4),4326),'t');
+UPDATE ops.map_assets SET geom=ST_SetSRID(ST_Point(7.2,35.4),4326) WHERE id=pg_temp.u(97);
+SELECT pg_temp.ok('the earlier position is kept', (SELECT ST_X(geom) = 7.1 FROM ops.geometry_history WHERE record_id=pg_temp.u(97)));
+SELECT set_config('ops.delete', pg_temp.u(97)::text, false); DELETE FROM ops.map_assets WHERE id=pg_temp.u(97);
+SELECT pg_temp.ok('a deleted record stays whole in the journal', (SELECT changes->'record'->'from'->>'code' = 'A1' AND changes->'record'->'from'->>'geom' LIKE 'POINT%' FROM audit.log WHERE action='delete' AND entity='map_assets'));
+SELECT set_config('ops.delete', '', false);
+SELECT pg_temp.refuses('archive without a reason', $$UPDATE ops.collection_points SET archived_at=now() WHERE id=pg_temp.u(51)$$, 'REASON_REQUIRED');
+SELECT pg_temp.refuses('container in service neither delivered nor surveyed', $$INSERT INTO ops.containers (type,capacity_l,material,commune_id,geom,location_source,status) VALUES ('other',100,'other','babar',ST_SetSRID(ST_Point(7,35),4326),'MANUAL','ACTIVE')$$, 'container_in_service_is_proven');
+SELECT pg_temp.refuses('licence declared without its reference', $$UPDATE ops.map_providers SET licence_confirmed=true$$, 'provider_licence');
 SELECT pg_temp.refuses('deleting an operation', $$DELETE FROM ops.interventions$$, 'DELETE_FORBIDDEN');
 INSERT INTO audit.log (username,action,entity,entity_id) VALUES ('one','test','x','1');
 SELECT pg_temp.refuses('rewriting the audit journal', $$UPDATE audit.log SET username='two'$$, 'AUDIT_IMMUTABLE');

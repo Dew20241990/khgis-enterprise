@@ -10,6 +10,8 @@ export const inPeriod = (iso: string | null, p?: Period): boolean => {
   const day = iso.length === 10 ? iso : localDay(new Date(iso));
   return day >= p.from && day <= p.to;
 };
+/** An archived record stays readable but is no longer counted. */
+export const inUse = (x: object): boolean => !(x as { archivedAt?: string | null }).archivedAt;
 const count = <T>(list: readonly T[], f: (x: T) => boolean): number => list.reduce((n, x) => n + (f(x) ? 1 : 0), 0);
 
 /** Weight in tonnes, or null for a past volume, which has none. */
@@ -39,7 +41,7 @@ export function cleanlinessMetrics(s: State, p?: Period) {
     containers: s.containers.length,
     qrGenerated: count(s.containers, (c) => qr.has(c.id)),
     distributed: count(s.containers, (c) => c.distributedOn !== null),
-    installed: count(s.containers, (c) => c.installedOn !== null && c.status !== 'RETIRED' && c.status !== 'REPLACED'),
+    installed: count(s.containers, (c) => (c.installedOn !== null || !!(c as { surveyedOn?: string | null }).surveyedOn) && c.status !== 'RETIRED' && c.status !== 'REPLACED'),
     active: count(s.containers, (c) => c.status === 'ACTIVE'),
     byStatus: Object.fromEntries(CONTAINER_STATUSES.map((st) => [st, count(s.containers, (c) => c.status === st)])) as Record<(typeof CONTAINER_STATUSES)[number], number>,
     tours: count(tours, (t) => t.status !== 'CANCELLED'),
@@ -55,10 +57,10 @@ const ordersOf = (s: State, a: WorkOrder['activity']): WorkOrder[] => s.workOrde
 const REPAIRS = ['repair', 'lamp_replacement', 'pole_replacement'];
 export function lightingMetrics(s: State, p?: Period) {
   return {
-    assets: s.lighting.length,
-    operational: count(s.lighting, (l) => l.condition === 'OPERATIONAL'),
-    faulty: count(s.lighting, (l) => l.condition === 'FAULTY'),
-    unverified: count(s.lighting, (l) => l.condition === 'UNVERIFIED'),
+    assets: count(s.lighting, inUse),
+    operational: count(s.lighting, (l) => inUse(l) && l.condition === 'OPERATIONAL'),
+    faulty: count(s.lighting, (l) => inUse(l) && l.condition === 'FAULTY'),
+    unverified: count(s.lighting, (l) => inUse(l) && l.condition === 'UNVERIFIED'),
     openRequests: count(ordersOf(s, 'lighting'), isOpenOrder),
     completedRepairs: count(ordersOf(s, 'lighting'), (o) => REPAIRS.includes(o.opType) && (o.status === 'VERIFIED' || o.status === 'CLOSED') && inPeriod(o.verifiedAt, p)),
     interventions: count(s.interventions, (x) => x.activity === 'lighting' && x.status !== 'REJECTED' && inPeriod(x.performedAt, p)),
@@ -67,8 +69,8 @@ export function lightingMetrics(s: State, p?: Period) {
 export function greenMetrics(s: State, p?: Period) {
   const done = s.interventions.filter((x) => x.activity === 'green' && x.status === 'VERIFIED' && inPeriod(x.performedAt, p));
   return {
-    areas: s.green.length,
-    verifiedAreaM2: s.green.reduce((n, g) => n + (g.geometry && g.areaM2 ? g.areaM2 : 0), 0),
+    areas: count(s.green, inUse),
+    verifiedAreaM2: s.green.reduce((n, g) => n + (inUse(g) && g.geometry && g.areaM2 ? g.areaM2 : 0), 0),
     maintenance: count(done, (x) => x.opType !== 'irrigation' && x.opType !== 'inspection'),
     irrigation: count(done, (x) => x.opType === 'irrigation'),
     pending: count(ordersOf(s, 'green'), isOpenOrder) + count(s.interventions, (x) => x.activity === 'green' && x.status === 'SUBMITTED' && !x.workOrderId),

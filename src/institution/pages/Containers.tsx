@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Plus, Printer, QrCode } from 'lucide-react';
 import { EnterpriseDataTable, Modal, PageHeader } from '@/components/ui';
 import { CONTAINER_STATUSES, type Container } from '@/ops/domain/types';
+import { inUse } from '@/ops/domain/metrics';
 import { localDay } from '@/ops/domain/rules';
 import { api } from '../core/client';
 import { useData, usePermission } from '../core/store';
@@ -35,7 +36,7 @@ export default function Containers() {
 }
 function Labels({ initial }: { initial: Kind }) {
   const l = useL(); const s = useData(); const { act, busy } = useAct(); const containers = usePermission('container.manage'); const assets = usePermission('asset.manage'); const [kind, setKind] = useState<Kind>(initial); const [only, setOnly] = useState<'new' | 'all'>('new'); const [chosen, setChosen] = useState<Set<string>>(new Set()); const [layout, setLayout] = useState<'2x4' | '3x7' | '1x1'>('2x4'); const [sheet, setSheet] = useState<Label[] | null>(null); const [ask, setAsk] = useState(false); const allowed = kind === 'container' ? containers : assets;
-  const coll = { container: s.containers, lighting: s.lighting, green: s.green }[kind] as { id: string; code: string; communeId: string }[]; const codes = s.qrCodes.filter((k) => k.targetType === kind && (only === 'all' || k.printCount === 0)).sort((a, b) => a.code.localeCompare(b.code)); const without = coll.filter((x) => /^OU-NAD-(KH|EP|EV)-\d{3,}$/.test(x.code) && !s.qrCodes.some((k) => k.targetId === x.id)); const list = codes.filter((k) => chosen.has(k.code));
+  const coll = { container: s.containers, lighting: s.lighting, green: s.green }[kind] as { id: string; code: string; communeId: string }[]; const codes = s.qrCodes.filter((k) => k.targetType === kind && (only === 'all' || k.printCount === 0)).sort((a, b) => a.code.localeCompare(b.code)); const without = coll.filter((x) => inUse(x) && /^OU-NAD-(KH|EP|EV)-\d{3,}$/.test(x.code) && !s.qrCodes.some((k) => k.targetId === x.id)); const list = codes.filter((k) => chosen.has(k.code));
   const print = () => { setSheet(list.map((k) => ({ code: k.code, kind }))); };
   return <div className="space-y-4"><Tabs value={kind} onChange={(v) => { setKind(v); setChosen(new Set()); }} items={(['container', 'lighting', 'green'] as const).map((id) => ({ id, label: l.e('targetType', id), count: s.qrCodes.filter((k) => k.targetType === id).length }))} />
     {allowed && without.length > 0 && <div className="card flex flex-wrap items-center justify-between gap-3 p-4 text-sm"><span>{l.t('k.without', { n: without.length })}</span><Btn busy={busy} onClick={() => void act(() => api.post('/qr-codes', { targetType: kind, targetIds: without.slice(0, 500).map((x) => x.id) }))}>{l.t('k.generateAll')}</Btn></div>}

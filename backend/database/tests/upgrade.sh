@@ -11,7 +11,7 @@ createdb "$db"; export PGDATABASE="$db"; q() { psql -wXqAt -v ON_ERROR_STOP=1 "$
 q -f "$here/legacy.sql" > /dev/null
 b="$(bash "$root/deploy/data.sh" before-migration "$here/../migrations" | tail -1)"
 [[ -s "$b/database.dump" ]] && echo "PASS verified backup made before the migration"
-"$here/../migrate.sh" | grep -q '^applied' && echo "PASS pending migrations applied to a database in use"
+[[ "$("$here/../migrate.sh" | grep -c '^applied')" == "$(ls "$here"/../migrations/*.sql | tail -n +4 | wc -l)" ]] && echo "PASS pending migrations applied to a database in use"
 [[ "$(bash "$root/deploy/data.sh" before-migration "$here/../migrations")" == "no pending migration" ]] && echo "PASS no needless backup afterwards"
 createdb "$old"; PGDATABASE="$old" OURES_FILES="$tmp/restored" bash "$root/deploy/data.sh" restore "$b" > /dev/null && echo "PASS the backup restores the state before the migration"
 # Every column that existed before must hold the same value in every row.

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { MultiLineString, MultiPolygon } from 'geojson';
 import { emptyState } from '@/ops/core/storage';
 import type { AuditEntry, CollectionName, State } from '@/ops/domain/types';
 import { localDay } from '@/ops/domain/rules';
@@ -6,7 +7,7 @@ import { ApiError, api, isNetwork, refreshSession, setConnection, setToken, useC
 import { device } from './localdb';
 
 export type Permission = 'ops.view' | 'report.view' | 'audit.view' | 'user.manage' | 'geo.import' | 'sector.manage' | 'team.manage' | 'assignment.manage' | 'point.manage' | 'container.manage' | 'container.deploy' | 'asset.manage'
-  | 'tour.manage' | 'tour.operate' | 'waste.record' | 'waste.approve' | 'waste.configure' | 'field.submit' | 'field.verify' | 'order.report' | 'order.manage' | 'order.execute' | 'order.verify' | 'fleet.manage' | 'gps.manage' | 'data.admin';
+  | 'tour.manage' | 'tour.operate' | 'waste.record' | 'waste.approve' | 'waste.configure' | 'gis.edit' | 'gis.delete' | 'gis.configure' | 'gis.export' | 'field.submit' | 'field.verify' | 'order.report' | 'order.manage' | 'order.execute' | 'order.verify' | 'fleet.manage' | 'gps.manage' | 'data.admin';
 export interface CommuneRow { id: string; dairaId: string; nameAr: string; nameFr: string; dairaAr: string; dairaFr: string; membershipStatus: 'PENDING' | 'CONFIRMED'; membershipSource: string }
 export interface UserRow { id: string; username: string; displayName: string; isActive: boolean; mustChangePassword: boolean; lockedUntil: string | null; lastLoginAt: string | null; roles: string[] }
 export interface RoleRow { code: string; nameAr: string; nameFr: string; nameEn: string; permissions: string[] }
@@ -16,24 +17,31 @@ export type Versioned<T> = T & { version?: string };
 export interface WasteCategory { id: string; code: string; nameAr: string; nameFr: string; nameEn: string; status: 'ACTIVE' | 'INACTIVE'; official: boolean; position: number; version: string }
 export interface Center { id: string; code: string; nameAr: string; nameFr: string; communeId: string | null; lat: number | null; lng: number | null; locationSource: string; status: 'ACTIVE' | 'INACTIVE'; notes: string; version: string }
 export interface WasteCorrection { id: string; ref: string; wasteId: string; kind: 'CHANGE' | 'VOID'; before: Record<string, unknown>; after: Record<string, unknown>; reason: string; status: 'PENDING' | 'APPROVED' | 'REJECTED'; requestedBy: string; decidedBy: string | null; decidedAt: string | null; decisionNote: string; createdAt: string }
-export interface Data extends State { wasteCategories: WasteCategory[]; centers: Center[]; wasteCorrections: WasteCorrection[]; communes: CommuneRow[]; users: UserRow[]; roles: RoleRow[]; notices: Notice[] }
+export interface MapFeature { id: string; code: string; nameAr: string; nameFr: string; type: string; communeId: string; sectorId: string | null; source: string; notes: string; archivedAt: string | null; archiveReason: string; version: string }
+export interface AreaFeature extends MapFeature { geometry: MultiPolygon; areaM2: number }
+export interface LineFeature extends MapFeature { geometry: MultiLineString; lengthM: number }
+export interface PointFeature extends MapFeature { lat: number; lng: number }
+export interface Outline { id: string; kind: 'daira' | 'wilaya'; nameAr: string; nameFr: string; geometry: MultiPolygon }
+export interface MapLayerSetting { id: string; resource: string; roles: string[] | null; shown: boolean; position: number }
+export interface MapProvider { id: string; code: string; name: string; kind: 'streets' | 'satellite' | 'hybrid'; url: string; overlayUrls: string[]; attribution: string; maxZoom: number; enabled: boolean; licenceConfirmed: boolean; licenceNote: string; position: number; version: string }
+export interface Data extends State { neighborhoods: AreaFeature[]; streets: LineFeature[]; routes: LineFeature[]; assets: PointFeature[]; outlines: Outline[]; mapLayers: MapLayerSetting[]; mapProviders: MapProvider[]; wasteCategories: WasteCategory[]; centers: Center[]; wasteCorrections: WasteCorrection[]; communes: CommuneRow[]; users: UserRow[]; roles: RoleRow[]; notices: Notice[] }
 type Resource = Exclude<keyof Data, 'notices'>;
 
 type Phase = 'starting' | 'anonymous' | 'password' | 'loading' | 'ready';
 interface Session { phase: Phase; user: Profile | null; data: Data; /** True when the screens show a copy kept on this device. */ cached: boolean; cachedAt: string | null }
-const blank = (): Data => ({ ...emptyState(), communes: [], users: [], roles: [], notices: [], wasteCategories: [], centers: [], wasteCorrections: [] });
+const blank = (): Data => ({ ...emptyState(), communes: [], users: [], roles: [], notices: [], wasteCategories: [], centers: [], wasteCorrections: [], neighborhoods: [], streets: [], routes: [], assets: [], outlines: [], mapLayers: [], mapProviders: [] });
 export const useSession = create<Session>(() => ({ phase: 'starting', user: null, data: blank(), cached: false, cachedAt: null }));
 export const can = (p: Permission): boolean => useSession.getState().user?.permissions.includes(p) ?? false;
 
 const NEEDS: Partial<Record<Resource, Permission>> = { audit: 'audit.view', users: 'user.manage', roles: 'user.manage', fuel: 'report.view', gpsDevices: 'report.view' };
-const RESOURCES: readonly Resource[] = ['communes', 'communeBoundaries', 'sectors', 'sectorVersions', 'employees', 'teams', 'assignments', 'vehicles', 'gpsDevices', 'vehicleLocations', 'fuel', 'equipment', 'points', 'containers', 'qrCodes', 'tours', 'waste', 'wasteCorrections', 'wasteCategories', 'centers', 'interventions', 'workOrders', 'plans', 'lighting', 'green', 'users', 'roles'];
+const RESOURCES: readonly Resource[] = ['mapLayers', 'mapProviders', 'outlines', 'neighborhoods', 'streets', 'routes', 'assets', 'communes', 'communeBoundaries', 'sectors', 'sectorVersions', 'employees', 'teams', 'assignments', 'vehicles', 'gpsDevices', 'vehicleLocations', 'fuel', 'equipment', 'points', 'containers', 'qrCodes', 'tours', 'waste', 'wasteCorrections', 'wasteCategories', 'centers', 'interventions', 'workOrders', 'plans', 'lighting', 'green', 'users', 'roles'];
 /** Growing journals are loaded for the last 400 days; older entries stay on the server. */
 const RECENT: readonly Resource[] = ['interventions', 'waste', 'vehicleLocations', 'fuel'];
 /** Server table named by the change feed → resources to reload. */
 const TABLES: Record<string, Resource[]> = {
   employees: ['employees'], teams: ['teams'], sectors: ['sectors', 'sectorVersions'], sector_assignments: ['assignments'], vehicles: ['vehicles'], gps_devices: ['gpsDevices'], vehicle_positions: ['vehicleLocations'], fuel_records: ['fuel'], equipment: ['equipment'],
   collection_points: ['points'], containers: ['containers'], lighting_assets: ['lighting'], green_spaces: ['green'], qr_codes: ['qrCodes'], collection_tours: ['tours'], tour_exceptions: ['tours'], waste_records: ['waste'], waste_corrections: ['wasteCorrections'], waste_categories: ['wasteCategories'], unloading_centers: ['centers'],
-  work_orders: ['workOrders'], maintenance_records: ['workOrders'], maintenance_plans: ['plans'], interventions: ['interventions', 'workOrders'], communes: ['communes'], commune_boundaries: ['communeBoundaries'], users: ['users'], roles: ['roles'],
+  work_orders: ['workOrders'], maintenance_records: ['workOrders'], maintenance_plans: ['plans'], interventions: ['interventions', 'workOrders'], communes: ['communes'], commune_boundaries: ['communeBoundaries', 'outlines'], neighborhoods: ['neighborhoods'], streets: ['streets'], routes: ['routes'], map_assets: ['assets'], map_providers: ['mapProviders'], map_layers: ['mapLayers', 'outlines', 'communeBoundaries', 'neighborhoods', 'streets', 'routes', 'points', 'containers', 'lighting', 'green', 'assets', 'centers', 'vehicleLocations'], users: ['users'], roles: ['roles'],
 };
 
 interface Page<T> { items: T[]; total: number; page: number; pageSize: number }
@@ -53,7 +61,8 @@ let syncing: Promise<void> | null = null;
 
 async function reload(names: readonly Resource[]): Promise<void> {
   const list = [...new Set(names)].filter(allowed);
-  const loaded = await Promise.all(list.map(load));
+  // A layer closed to this role is refused by the server: it is shown as empty, everything else still loads.
+  const loaded = await Promise.all(list.map((n) => load(n).catch((e: unknown) => { if (e instanceof ApiError && e.code === 'FORBIDDEN') return []; throw e; })));
   const data = { ...useSession.getState().data } as Record<string, unknown>;
   list.forEach((n, i) => { data[n] = loaded[i]; });
   if (can('ops.view')) data.notices = await api.get<Notice[]>('/notifications');

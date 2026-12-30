@@ -163,3 +163,12 @@ html.dark .leaflet-control-zoom a {
   .labels-3x7 .label { padding: 2mm; } .labels-3x7 .label header img { width: 9mm; height: 9mm; } .labels-3x7 .label header { font-size: 6pt; } .labels-3x7 .label header span, .labels-3x7 .label .hint { display: none; } .labels-3x7 .label .qr { width: 29mm; height: 29mm; } .labels-3x7 .label .code { font-size: 6.5pt; }
   .labels-1x1 .label { grid-template: auto 1fr auto auto / 1fr; } .labels-1x1 .label .qr { grid-row: 2; grid-column: 1; width: 150mm; height: 150mm; justify-self: center; } .labels-1x1 .label header img { width: 40mm; height: 40mm; } .labels-1x1 .label header { font-size: 20pt; } .labels-1x1 .label header span { font-size: 14pt; } .labels-1x1 .label .code { font-size: 30pt; } .labels-1x1 .label .hint { font-size: 14pt; }
 }
+
+/* Handles of a shape being edited on the map */
+.sketch-vertex, .sketch-middle, .sketch-mover, .sketch-pin { position: absolute; inset: 0; margin: auto; border-radius: 9999px; cursor: grab; }
+.sketch-vertex { width: 14px; height: 14px; background: #fcd34d; border: 2px solid #92400e; }
+.sketch-vertex.picked { width: 18px; height: 18px; background: #dc2626; border-color: #fff; box-shadow: 0 0 0 2px #dc2626; }
+.sketch-middle { width: 10px; height: 10px; background: #fff; border: 2px solid #d97706; opacity: 0.85; }
+.sketch-mover { width: 26px; height: 26px; background: #0a5a9c; border: 2px solid #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.4); cursor: move; }
+.sketch-mover::after { content: ''; position: absolute; inset: 5px; background: linear-gradient(#fff, #fff) center / 2px 100% no-repeat, linear-gradient(#fff, #fff) center / 100% 2px no-repeat; }
+.sketch-pin { width: 26px; height: 26px; background: #d97706; border: 3px solid #fff; box-shadow: 0 1px 6px rgb(0 0 0 / 0.5); }

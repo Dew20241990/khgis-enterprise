@@ -1,9 +1,11 @@
-import { useEffect, useMemo, type ReactNode } from 'react';
-import { CircleMarker, MapContainer, Polygon, Polyline, ScaleControl, useMap, useMapEvents, ZoomControl } from 'react-leaflet';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { CircleMarker, MapContainer, Polygon, Polyline, ScaleControl, TileLayer, useMap, useMapEvents, ZoomControl } from 'react-leaflet';
 import L from 'leaflet';
 import type { MultiPolygon, Polygon as Poly, Position } from 'geojson';
-import { BasemapTileLayer } from '@/components/gis/BasemapTileLayer';
 import { cn } from '@/lib/cn';
+import { BASEMAPS } from '@/lib/basemaps';
+import { useSession, type MapProvider } from '../core/store';
+import { useL } from './kit';
 
 /** Start view on the town of Khenchela; only a camera position, not an asset. */
 const START: [number, number] = [35.4355, 7.1433];
@@ -21,19 +23,27 @@ function Fit({ points, signature }: { points: [number, number][]; signature: str
   useEffect(() => { const o = new ResizeObserver(() => map.invalidateSize()); o.observe(map.getContainer()); return () => o.disconnect(); }, [map]);
   return null;
 }
-export function BaseMap({ children, className, fit = [], signature = '', basemap = 'osm' }: { children?: ReactNode; className?: string; fit?: [number, number][]; signature?: string; basemap?: string }) {
+const plain = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+/** The background chosen by the institution. Its absence never hides the records drawn over it. */
+function Background({ id }: { id?: string }) {
+  const list = useSession((s) => s.data.mapProviders); const l = useL(); const [failed, setFailed] = useState(false);
+  const p: Pick<MapProvider, 'code' | 'url' | 'overlayUrls' | 'attribution' | 'maxZoom'> = list.find((x) => x.enabled && x.code === id) ?? list.find((x) => x.enabled && x.kind === 'streets') ?? list.find((x) => x.enabled) ?? { code: 'osm', url: BASEMAPS.osm.url, overlayUrls: [], attribution: '© OpenStreetMap contributors', maxZoom: 19 };
+  const common = { maxZoom: 22, maxNativeZoom: p.maxZoom, subdomains: 'abc' };
+  return <><TileLayer key={p.code + p.url} url={p.url} attribution={plain(p.attribution)} {...common} eventHandlers={{ tileerror: () => setFailed(true), tileload: () => setFailed(false) }} />{p.overlayUrls.map((u) => <TileLayer key={u} url={u} {...common} />)}{failed && <div className="pointer-events-none absolute bottom-10 start-1/2 z-[450] -translate-x-1/2 rounded-lg bg-ink-900/80 px-3 py-1.5 text-xs text-white" role="status" dir="auto">{l.t('m.noBackground')}</div>}</>;
+}
+export function BaseMap({ children, className, fit = [], signature = '', basemap }: { children?: ReactNode; className?: string; fit?: [number, number][]; signature?: string; basemap?: string }) {
   return (
     <div dir="ltr" className={cn('relative isolate overflow-hidden rounded-xl border border-ink-200 dark:border-ink-800', className)}>
       <MapContainer center={START} zoom={12} zoomControl={false} className="h-full w-full" preferCanvas>
-        <BasemapTileLayer id={basemap} /><ZoomControl position="bottomright" /><ScaleControl position="bottomleft" imperial={false} />
+        <Background id={basemap} /><ZoomControl position="bottomright" /><ScaleControl position="bottomleft" imperial={false} />
         <Fit points={fit} signature={signature} />{children}
       </MapContainer>
     </div>
   );
 }
-export function AreaShape({ geometry, color, selected, dashed, onClick, children, fill = 0.15 }: { geometry: Area; color: string; selected?: boolean; dashed?: boolean; onClick?: () => void; children?: ReactNode; fill?: number }) {
+export function AreaShape({ geometry, color, selected, dashed, onClick, children, fill = 0.15, interactive = true }: { interactive?: boolean; geometry: Area; color: string; selected?: boolean; dashed?: boolean; onClick?: () => void; children?: ReactNode; fill?: number }) {
   const positions = useMemo(() => rings(geometry), [geometry]);
-  return <Polygon positions={positions} pathOptions={{ color, weight: selected ? 4 : 2, fillOpacity: selected ? fill + 0.15 : fill, dashArray: dashed ? '6 6' : undefined }} eventHandlers={onClick ? { click: (e) => { L.DomEvent.stopPropagation(e); onClick(); } } : undefined}>{children}</Polygon>;
+  return <Polygon positions={positions} interactive={interactive} pathOptions={{ color, weight: selected ? 4 : 2, fillOpacity: selected ? fill + 0.15 : fill, dashArray: dashed ? '6 6' : undefined }} eventHandlers={onClick ? { click: (e) => { L.DomEvent.stopPropagation(e); onClick(); } } : undefined}>{children}</Polygon>;
 }
 /** Click-to-draw line or polygon, with snapping to nearby existing corners so neighbours share exact borders. */
 export function Sketch({ points, onChange, closed, snapTo }: { points: Position[]; onChange: (p: Position[]) => void; closed: boolean; snapTo: Position[] }) {

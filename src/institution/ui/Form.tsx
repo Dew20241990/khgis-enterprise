@@ -41,7 +41,7 @@ export function Form({ fields, initial, onSubmit, submitLabel, onCancel }: { fie
     try { const p = await readPosition(); set({ lat: Number(p.lat.toFixed(6)), lng: Number(p.lng.toFixed(6)), locationSource: 'MOBILE_GPS' }); } catch { toast.warning(l.t('c.noPosition')); } finally { setLocating(false); }
   };
   const records = (f: Field) => ((data[f.coll as keyof Data] ?? []) as { id: string; code?: string; nameAr?: string; nameFr?: string; registration?: string }[])
-    .filter((r) => !f.only || f.only(r as never, v) || v[f.key] === r.id).map((r) => ({ value: r.id, label: [r.code, r.registration ?? l.name(r)].filter(Boolean).join(' · ') }));
+    .filter((r) => !(r as { archivedAt?: string }).archivedAt || v[f.key] === r.id).filter((r) => !f.only || f.only(r as never, v) || v[f.key] === r.id).map((r) => ({ value: r.id, label: [r.code, r.registration ?? l.name(r)].filter(Boolean).join(' · ') }));
 
   const control = (f: Field) => {
     const id = `${uid}-${f.key}`; const bad = tried && missing(f); const common = { id, 'aria-invalid': bad || undefined, className: cn(input, bad && 'border-danger-500') };

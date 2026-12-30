@@ -23,7 +23,7 @@ public static class OrderModule
     {
         if (!FieldModule.Operations.TryGetValue(r.Activity ?? "", out var ops) || !ops.Contains(r.OpType)) throw new OpsException("OPERATION_TYPE");
         if (!FieldModule.Targets.TryGetValue(r.TargetType ?? "", out var t)) throw new OpsException("INVALID_VALUE", ("field", "targetType"));
-        var target = tx.Lock(t.Table, r.TargetId);
+        var target = MapModule.Live(t.Table, tx.Lock(t.Table, r.TargetId));
         var s = tx.One("SELECT id, code, geometry_version FROM ops.sectors WHERE id = $1::uuid", r.TargetType switch { "sector" => r.TargetId.ToString(), "vehicle" or "equipment" => null, _ => target["sector_id"] });
         if (tx.Scalar("SELECT ref FROM ops.work_orders WHERE target_id = $1 AND op_type = $2 AND status NOT IN ('VERIFIED','CLOSED','REJECTED','CANCELLED')", r.TargetId, r.OpType) is { } twin) throw new OpsException("DUPLICATE_OPEN_ORDER", ("ref", twin));
         return Guid.Parse(tx.Scalar($"INSERT INTO ops.work_orders (ref, activity, origin, op_type, title, description, {t.Column}, sector_id, sector_code, sector_version, priority, status, due_date, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id",
@@ -107,7 +107,7 @@ public static class OrderModule
         {
             if (!FieldModule.Operations.TryGetValue(r.Activity ?? "", out var ops) || !ops.Contains(r.OpType)) throw new OpsException("OPERATION_TYPE");
             if (!FieldModule.Targets.TryGetValue(r.TargetType ?? "", out var t)) throw new OpsException("INVALID_VALUE", ("field", "targetType"));
-            tx.Lock(t.Table, r.TargetId);
+            MapModule.Live(t.Table, tx.Lock(t.Table, r.TargetId));
             return tx.Doc("plans", tx.Scalar("INSERT INTO ops.maintenance_plans (code, activity, op_type, target_type, target_id, every_days, next_date, priority) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id", tx.Ref("PLN", 4), r.Activity, r.OpType, r.TargetType, r.TargetId, r.EveryDays, r.NextDate ?? throw new OpsException("REQUIRED", ("field", "nextDate")), Priority(r.Priority))!);
         }));
         api.MapPost("/plans/{id:guid}/status", (Guid id, PlanStatus r, HttpContext c) => c.Command("order.manage", "update", tx => { tx.Lock("maintenance_plans", id); tx.Exec("UPDATE ops.maintenance_plans SET status=$2 WHERE id=$1", id, Check.Of(r.Status, "status", "ACTIVE", "INACTIVE")); return tx.Doc("plans", id); }));

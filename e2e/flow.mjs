@@ -47,12 +47,12 @@ const account = async (user, person, role) => { await go('users'); await press(/
 p = await open(); const office = p;
 await step('administrator must replace the temporary password', () => login('admin', 'First-pass-2026', 'Operations-2026!'));
 await step('people, teams, truck', async () => {
-  for (const [a, f] of [['Driver One', 'Driver'], ['Leader One', 'Team leader'], ['Elec One', 'Electrician'], ['Control One', 'Supervisor'], ['Entry One', 'Other'], ['Waste Boss', 'Other']]) await add('people', { 'Arabic name': a, 'French name': a, Function: f });
+  for (const [a, f] of [['Driver One', 'Driver'], ['Leader One', 'Team leader'], ['Elec One', 'Electrician'], ['Control One', 'Supervisor'], ['Entry One', 'Other'], ['Waste Boss', 'Other'], ['Gis One', 'Other'], ['Reader One', 'Other']]) await add('people', { 'Arabic name': a, 'French name': a, Function: f });
   await add('people', { 'Arabic name': 'Collection A', Activity: 'Cleanliness' }, ['Driver One', 'Leader One'], { Leader: 'Leader One' }, /^Teams/);
   await add('people', { 'Arabic name': 'Lighting A', Activity: 'Public lighting' }, ['Elec One'], { Leader: 'Elec One' }, /^Teams/);
   await add('fleet', { Registration: 'TEST-0001-40', Type: 'Compactor', Capacity: '10', Driver: 'Driver One' });
 });
-await step('accounts linked to employees', async () => { await account('driver1', 'Driver One', /^Driver/); await account('control1', 'Control One', /supervisor/i); await account('elec1', 'Elec One', 'Field worker'); await account('entry1', 'Entry One', 'Data entry officer'); await account('boss1', 'Waste Boss', 'Waste management manager'); });
+await step('accounts linked to employees', async () => { await account('driver1', 'Driver One', /^Driver/); await account('control1', 'Control One', /supervisor/i); await account('elec1', 'Elec One', 'Field worker'); await account('entry1', 'Entry One', 'Data entry officer'); await account('boss1', 'Waste Boss', 'Waste management manager'); await account('gis1', 'Gis One', 'GIS administrator'); await account('reader1', 'Reader One', 'Field worker'); });
 await step('unloading centre configured', async () => { await go('waste'); await press(/^Unloading centres/); await press(/New centre/); await fill({ 'Arabic name': 'CET test', Commune: 'Khenchela' }); await save(); await closed(); await has('CTR-001'); });
 await step('sector drawn on the map', async () => {
   await go('sectors'); await press(/Draw a sector/); await p.waitForTimeout(400); const m = await p.locator('.leaflet-container').boundingBox();
@@ -65,6 +65,68 @@ await step('collection point and tour, crew proposed from the sector', async () 
   await go('tours'); await press(/Plan a tour/); await fill({ Sector: 'Centre', Unloading: 'CET test' }); await tick('Point test'); await save(); await p.waitForURL(/tours\/.+/); await press(/Assign truck/); await save(); await closed(); await has('Driver One');
 });
 const tour = p.url().split('/tours/')[1];
+
+// The main map as an editor: everything is drawn with the mouse, then checked in the central database through the API.
+const call = (method, path, body) => p.evaluate(async ([m, x, b]) => { const r = await (await fetch('/api/v1/auth/refresh', { method: 'POST', headers: { 'X-Requested-With': 'oures' } })).json(); const a = await fetch(`/api/v1${x}`, { method: m, headers: { Authorization: `Bearer ${r.accessToken}`, 'Content-Type': 'application/json' }, body: b && JSON.stringify(b) }); const j = await a.json().catch(() => null); return { status: a.status, body: j?.items ?? j }; }, [method, path, body]);
+const rec = async (res, name) => { const r = (await call('GET', `/resources/${res}`)).body.find((x) => x.nameAr === name || x.code === name); if (!r) throw new Error(`${name} is not in the database`); return r; };
+const expect = (ok, why) => { if (!ok) throw new Error(why); };
+const spot = async (x, y) => { const m = await p.locator('.leaflet-container').boundingBox(); return [m.x + m.width * x, m.y + m.height * y]; };
+const clicks = async (...at) => { for (const [x, y] of at) { await p.mouse.click(...(await spot(x, y))); await p.waitForTimeout(350); } };
+const pull = async (loc, dx, dy) => { const b = await loc.boundingBox(); const x = b.x + b.width / 2; const y = b.y + b.height / 2; await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + dx / 2, y + dy / 2, { steps: 4 }); await p.mouse.move(x + dx, y + dy, { steps: 4 }); await p.mouse.up(); await p.waitForTimeout(300); };
+const drawn = async (layer, at, values, title) => { await p.locator(`[data-add=${layer}]`).click(); await p.waitForTimeout(400); await clicks(...at); await press(/^Continue/); await fill(values); await save(); await closed(); await p.locator('main aside h2', { hasText: title }).waitFor(); };
+const panel = () => p.locator('main aside');
+const find = async (text, title = text) => { await p.getByLabel('Search a code or name').fill(text); await p.locator('main li button', { hasText: title }).first().click(); await panel().locator('h2', { hasText: title }).waitFor(); await p.waitForTimeout(500); };
+const reason = async (why) => { await fill({ Reason: why }); await save(); await closed(); };
+p = await open(); const gis = p;
+await step('map: a polygon is drawn and saved', async () => {
+  await login('gis1', 'Temp-pass-2026', 'Gis-editor-2026!'); await go('map'); await press(/^Edit map/); await drawn('neighborhoods', [[0.35, 0.35], [0.5, 0.35], [0.5, 0.5], [0.35, 0.5]], { 'Arabic name': 'Hay Test', Type: 'Neighbourhood' }, 'Hay Test');
+  const r = await rec('neighborhoods', 'Hay Test'); expect(r.areaM2 > 0 && r.sectorId && r.communeId, `not saved with its place ${JSON.stringify(r).slice(0, 200)}`);
+});
+await step('map: a street and a collection route are drawn and saved', async () => {
+  await drawn('streets', [[0.36, 0.55], [0.45, 0.56], [0.55, 0.62]], { 'Arabic name': 'Street Test' }, 'Street Test'); await drawn('routes', [[0.4, 0.6], [0.5, 0.65], [0.6, 0.55]], { 'Arabic name': 'Route Test' }, 'Route Test');
+  expect((await rec('streets', 'Street Test')).lengthM > 0 && (await rec('routes', 'Route Test')).lengthM > 0, 'no length');
+});
+await step('map: lighting pole added, then moved; its earlier position is kept', async () => {
+  await drawn('lighting', [[0.42, 0.4]], { 'Pole reference': 'P-77', 'Pole type': 'Steel', 'Lamp technology': 'LED' }, 'P-77'); const all = async () => (await call('GET', '/resources/lighting')).body.find((x) => x.poleRef === 'P-77'); const before = await all();
+  await panel().getByRole('button', { name: 'Move' }).click(); await p.waitForTimeout(400); await pull(p.locator('.leaflet-marker-icon:has(.sketch-pin)'), 60, 40); await press(/^Continue/); await reason('checked in the street'); await p.waitForTimeout(500);
+  const after = await all(); expect(after.lat < before.lat && after.lng > before.lng, 'not moved'); await panel().getByText('Earlier positions').waitFor(); await panel().getByText('checked in the street').waitFor();
+});
+await step('map: garden, black spot, collection point, centre, asset and commune boundary', async () => {
+  await drawn('green', [[0.55, 0.35], [0.62, 0.35], [0.62, 0.42]], { 'Arabic name': 'Garden Test', Type: 'Garden' }, 'Garden Test'); await drawn('spots', [[0.58, 0.48]], { 'Arabic name': 'Spot Test' }, 'Spot Test'); await drawn('points', [[0.6, 0.5]], { 'Arabic name': 'Stop Test' }, 'Stop Test'); await drawn('assets', [[0.65, 0.4]], { 'Arabic name': 'Depot Test', Type: 'Depot' }, 'Depot Test');
+  await drawn('boundaries', [[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]], { Commune: 'Khenchela', Source: 'test drawing' }, 'Khenchela'); expect((await rec('green', 'Garden Test')).areaM2 > 0 && (await rec('points', 'Spot Test')).spotState && (await call('GET', '/resources/communeBoundaries')).body.length === 1, 'missing');
+});
+await step('map: an existing shape is changed corner by corner, with undo, and its details edited', async () => {
+  await find('Hay Test'); await p.screenshot({ path: `${SHOTS}/map-select.png` }); const before = await rec('neighborhoods', 'Hay Test'); await panel().getByRole('button', { name: 'Edit shape' }).click(); await p.waitForTimeout(500); const corner = p.locator('.leaflet-marker-icon:has(.sketch-vertex)'); expect(await corner.count() === 4, `${await corner.count()} corners`);
+  await pull(corner.nth(2), 40, 30); await p.locator('.leaflet-marker-icon:has(.sketch-middle)').first().click(); await p.waitForTimeout(300); expect(await corner.count() === 5, 'corner not added'); await p.screenshot({ path: `${SHOTS}/map-edit.png` }); await press('Undo'); expect(await corner.count() === 4, 'undo failed'); await press(/^Continue/); await reason('surveyed limit'); await p.waitForTimeout(400);
+  const after = await rec('neighborhoods', 'Hay Test'); expect(Math.abs(after.areaM2 - before.areaM2) > 1, 'shape unchanged'); await panel().getByRole('button', { name: 'Edit details' }).click(); await fill({ 'French name': 'Cite Test' }); await save(); await closed(); expect((await rec('neighborhoods', 'Hay Test')).nameFr === 'Cite Test', 'details not saved');
+});
+await step('map: a record is archived, shown on request, restored; a mistaken one is deleted', async () => {
+  await find('Street Test'); await panel().getByRole('button', { name: 'Archive' }).click(); await reason('closed street'); await p.waitForTimeout(500); expect((await rec('streets', 'Street Test')).archivedAt, 'not archived'); await p.getByLabel('Search a code or name').fill('Street Test'); await p.waitForTimeout(400); expect(await p.locator('main li button', { hasText: 'Street Test' }).count() === 0, 'still on the map'); await p.getByLabel('Search a code or name').fill('');
+  await p.getByLabel('Show archived').check(); await find('Street Test'); await panel().getByRole('button', { name: 'Restore' }).click(); await p.waitForTimeout(900); expect(!(await rec('streets', 'Street Test')).archivedAt, 'not restored'); await p.getByLabel('Show archived').uncheck();
+  await find('Depot Test'); await panel().getByRole('button', { name: 'Delete' }).click(); await reason('entered twice'); await p.waitForTimeout(500); expect(!(await call('GET', '/resources/assets')).body.some((x) => x.nameAr === 'Depot Test'), 'not deleted');
+});
+await step('map: everything is still there after a reload', async () => { await p.reload(); await p.waitForSelector('main h1'); await go('map'); await find('Hay Test', 'Cite Test'); for (const x of ['Street Test', 'Route Test', 'P-77', 'Garden Test', 'Spot Test']) await find(x); });
+await step('map: a second authorised account sees the work and changes it; the first sees the change without reloading', async () => {
+  p = office; await go('map'); await find('Hay Test', 'Cite Test'); await press(/^Edit map/); await panel().getByRole('button', { name: 'Edit details' }).click(); await fill({ 'Arabic name': 'Hay Second' }); await save(); await closed(); await press(/^Finish editing/); p = gis; await panel().locator('h2').waitFor(); await p.waitForTimeout(18000); await find('Hay Second', 'Cite Test');
+});
+await step('map: GeoJSON is exported, checked and imported; wrong shapes are refused', async () => {
+  const d = p.waitForEvent('download'); await p.getByLabel(/^Export GeoJSON: Streets/).click(); const f = await (await d).path(); const { readFileSync } = await import('node:fs'); const g = JSON.parse(readFileSync(f, 'utf8')); expect(g.type === 'FeatureCollection' && g.features.length === 1 && /LineString$/.test(g.features[0].geometry.type), 'bad export');
+  const line = (name, c) => ({ type: 'Feature', properties: { nameAr: name, type: 'road' }, geometry: { type: 'LineString', coordinates: c } }); const file = (features) => ({ name: 'streets.geojson', mimeType: 'application/geo+json', buffer: Buffer.from(JSON.stringify({ type: 'FeatureCollection', features })) });
+  await press(/^Edit map/); await press(/^Import file/); await dlg().locator('input[type=file]').setInputFiles(file([line('Import A', [[7.141, 35.434], [7.142, 35.435]]), line('Import B', [[7.143, 35.434], [7.143, 35.434]]), line('Import C', [[200, 95], [201, 96]])])); await fill({ Layer: 'Streets', Commune: 'Khenchela' }); await act(/Check file/); await dlg().getByText('Valid: 1 of 3').waitFor(); await p.screenshot({ path: `${SHOTS}/map-import.png` });
+  expect(!(await call('GET', '/resources/streets')).body.some((x) => x.nameAr === 'Import A'), 'saved by the trial'); await act(/Import valid ones only/); await closed(); await rec('streets', 'Import A'); await find('Import A'); expect((await call('GET', '/resources/streets')).body.length === 2, 'invalid shapes saved');
+});
+await step('map: an account without the right cannot edit, in the screen or through the API', async () => {
+  const hay = await rec('neighborhoods', 'Hay Second'); p = await open(); await login('reader1', 'Temp-pass-2026', 'Reader-2026-map'); await go('map'); await find('Hay Second', 'Cite Test'); expect(!(await p.getByRole('button', { name: /Edit map|Edit shape|Archive|Export/ }).count()), 'editing offered');
+  const pt = { type: 'Point', coordinates: [7.14, 35.43] };
+  for (const [m, x, b] of [['POST', '/features/assets', { nameAr: 'x', nameFr: '', type: 'depot', communeId: hay.communeId, sectorId: null, geometry: pt, source: 'x', notes: '', code: '' }], ['PUT', `/features/neighborhoods/${hay.id}/geometry`, { geometry: hay.geometry, version: hay.version, reason: 'x' }], ['POST', `/features/neighborhoods/${hay.id}/archive`, { reason: 'x' }], ['POST', `/features/neighborhoods/${hay.id}/delete`, { reason: 'x' }], ['POST', '/map/import/streets', { source: 'x', communeId: null, features: [], dryRun: false, skipInvalid: false }], ['GET', '/map/export/streets']]) { const r = await call(m, x, b); expect(r.status === 403, `${m} ${x} answered ${r.status}`); }
+  await p.context().close(); p = gis; expect((await rec('neighborhoods', 'Hay Second')).version === hay.version, 'changed');
+});
+await step('map: layer rights are applied by the server; a new background can be configured', async () => {
+  await go('map-settings'); await p.locator('main li', { hasText: 'Streets and roads' }).getByRole('button').click(); await tick('Driver'); await save(); await closed(); await p.screenshot({ path: `${SHOTS}/map-settings.png` }); expect((await call('GET', '/resources/streets')).status === 403, 'layer still readable'); await go('map'); expect(!(await p.getByLabel(/Streets and roads/).count()), 'layer still offered');
+  await go('map-settings'); await p.locator('main li', { hasText: 'Streets and roads' }).getByRole('button').click(); await dlg().locator('label', { hasText: 'Driver' }).locator('input').uncheck(); await save(); await closed(); expect((await call('GET', '/resources/streets')).status === 200, 'layer not reopened');
+  await press(/^Base map/); await press(/New provider/); await fill({ Name: 'Test tiles', Type: 'Satellite', 'Tile address': 'https://tiles.example.org/{z}/{x}/{y}.png', 'Attribution': 'Example' }); await save(); await closed(); await has('Test tiles');
+});
+p = office;
 
 p = await open(phone);
 await step('driver starts on the phone and records a stop with photos and GPS', async () => { await login('driver1', 'Temp-pass-2026', 'Driver-route-2026'); await p.locator('main a[href*="/tours/"]').first().click(); await press(/^Start/); await has('In progress'); await p.locator('main').getByRole('button', { name: /Record a collection/ }).last().click(); await evidence(10); await send(); await has(/Recorded on the central server/); await closed(); });
@@ -115,8 +177,12 @@ await step('server stopped: the save is not called successful; repeated later, i
   await go('fuel'); execSync(`kill $(cat ${PID})`); await press(/^Add/); await fill({ Vehicle: 'TEST', Litres: '40' }); await save(); await has(/not confirmed/); await has(/Disconnected/); execSync(`bash ${START}`, { stdio: 'ignore' }); await save(); await closed();
   const rows = await p.locator('main table tbody tr').count(); if (rows !== 1) throw new Error(`${rows} records`);
 });
+await step('map: a container already in the street is recorded, then moved', async () => {
+  p = gis; await go('map'); await p.waitForTimeout(500); await press(/^Edit map/); await drawn('containers', [[0.45, 0.45]], { Type: 'Wheeled', Capacity: '1100', Material: 'HDPE' }, 'OU-NAD-KH-'); const code = await panel().locator('h2').innerText(); const get = () => rec('containers', code); const before = await get(); expect(before.status === 'ACTIVE' && !before.installedOn && before.surveyedOn, 'state');
+  await panel().getByRole('button', { name: 'Move' }).click(); await p.waitForTimeout(400); await pull(p.locator('.leaflet-marker-icon:has(.sketch-pin)'), 50, -30); await press(/^Continue/); await reason('moved with the bin'); await p.waitForTimeout(400); const after = await get(); expect(after.lat > before.lat && after.lng > before.lng, 'not moved'); await p.screenshot({ path: `${SHOTS}/map-final.png` }); p = office;
+});
 await step('every screen in Arabic, French and English, desktop and phone', async () => {
-  const pages = ['', 'map', 'alerts', 'field', 'tours', `tours/${tour}`, 'waste', 'points', 'containers', 'lighting', 'green', 'orders', 'evidence', 'sectors', 'assignments', 'communes', 'people', 'fleet', 'equipment', 'fuel', 'performance', 'reports', 'users', 'journal'];
+  const pages = ['', 'map', 'alerts', 'field', 'tours', `tours/${tour}`, 'waste', 'points', 'containers', 'lighting', 'green', 'orders', 'evidence', 'sectors', 'assignments', 'communes', 'people', 'fleet', 'equipment', 'fuel', 'performance', 'reports', 'users', 'map-settings', 'journal'];
   for (const size of [[1440, 900], [390, 844]]) for (const l of ['ar', 'fr', 'en']) {
     await p.setViewportSize({ width: size[0], height: size[1] }); await lang(p, l);
     for (const x of pages) { await go(x); const s = await p.evaluate(() => ({ dir: document.documentElement.dir, over: document.documentElement.scrollWidth - innerWidth, h1: !!document.querySelector('main h1')?.innerText, raw: document.body.innerText.match(/\b(?:oe|of|oerr|c|n|d|r|t|o|e|s|a|v|f|k|m|g|u|j|rep|conn|notice)\.[a-zA-Z_]+/)?.[0] })); if (s.dir !== (l === 'ar' ? 'rtl' : 'ltr') || s.over > 0 || !s.h1 || s.raw) throw new Error(`${l} ${size[0]} /${x} ${JSON.stringify(s)}`); }
@@ -127,5 +193,5 @@ await step('the demonstration never calls the institutional API and leads back',
   await p.goto(U); await p.getByRole('button', { name: /demonstration|تجريبي/ }).click(); await p.waitForTimeout(800); await p.waitForSelector('form'); let calls = 0; p.on('request', (r) => { if (r.url().includes('/api/')) calls += 1; });
   await p.fill('input[autocomplete=username]', 'admin'); await p.fill('input[type=password]', 'admin'); await p.click('button[type=submit]'); await p.waitForSelector('main h1'); await p.waitForTimeout(1500); if (calls) throw new Error(`${calls} API calls`); await p.locator('header button', { hasText: /Institutional|المؤسسة/ }).click(); await p.waitForSelector('form');
 });
-console.log(`${n} steps passed; refusals seen: ${refusals.join(', ')} (expected: 422 tour without unloading, 409 repeated quantity, 403 field worker)`);
+console.log(`${n} steps passed; refusals seen: ${refusals.join(', ')} (expected: 422 tour without unloading, 409 repeated quantity, 403 accounts without the right)`);
 await browser.close();
