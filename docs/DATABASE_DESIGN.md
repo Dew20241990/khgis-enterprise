@@ -21,11 +21,13 @@ PostgreSQL 16 + PostGIS 3.4. 57 tables in four schemas, plus `public.schema_migr
 - **GPS:** never `CONNECTED` without a device whose telemetry was verified; manual, phone and device positions are separate sources.
 - **Evidence:** before and after images must differ; nobody approves their own submission.
 - **Map:** every change of position or shape keeps the earlier one in `geometry_history`. Archived records cannot receive new work. A record in use cannot be deleted.
+- **Reliability:** one line per record in `feature_quality`; official needs a reference and an author, and a change of shape removes it. `reference_maps` needs three control points and errors.
+- **Phone tracks:** a position is identified by session and number, cannot be changed, and keeps the phone's time and the time of receipt. Consultations are written in `tracking_access`.
 - **History:** operational records cannot be deleted; the audit journal cannot be changed.
 
 ## Not verified data
 
-Commune-to-daïra membership is stored as `PENDING`: it follows published lists, not a reading of Décret exécutif 91-306. No commune boundary is supplied; `geo.commune_boundaries` receives them by import, with source and importer.
+Commune-to-daïra membership is stored as `PENDING`: it follows published lists, not a reading of Décret exécutif 91-306. No official commune boundary is available; `geo.commune_boundaries` receives them by import, with source and importer.
 
 ## Limits
 

@@ -3,9 +3,10 @@ import type { Geometry } from 'geojson';
 import { isOpenOrder } from '@/ops/domain/rules';
 import { isSpot } from '@/ops/domain/fields';
 import type { TranslationKey } from '@/i18n/translations';
-import { useData, useSession, type Data, type LineFeature, type AreaFeature, type Permission } from '../core/store';
+import { useData, useSession, type Data, type LineFeature, type AreaFeature, type Permission, type FeatureQuality } from '../core/store';
 import { useL, useRef_ } from '../ui/kit';
 import { STATE_COLOR, type TrackSession } from '../tracking/model';
+import { ROAD } from './symbols';
 import type { Shape } from './sketch';
 
 const NONE: TrackSession[] = [];
@@ -22,10 +23,11 @@ export const LAYERS: LayerDef[] = [
 export const def = (id: LayerId): LayerDef => LAYERS.find((x) => x.id === id)!;
 export interface Feature {
   id: string; layer: LayerId; code: string; title: string; /** Everything the record can be found by: code, both names, title. */ words: string; color: string; geometry: Geometry; box: [number, number, number, number]; status: [group: string, code: string] | null; communeId: string | null; sectorId: string | null; archived: boolean;
-  facts: [string, string][]; to: string | null; version?: string; raw: Record<string, unknown>;
+  quality: Pick<FeatureQuality, 'status' | 'accuracyM'> & Partial<FeatureQuality>; facts: [string, string][]; to: string | null; version?: string; raw: Record<string, unknown>;
 }
 /** Same letters whatever the case, the accents, the hamza or the final ta. */
 export const plain = (s: string): string => s.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u064b-\u0655]/g, '').replace(/[\u0622\u0623\u0625\u0627\u0671]/g, 'a').replace(/[\u0629\u0647]/g, 'h').replace(/[\u0649\u064a]/g, 'y');
+const UNKNOWN: Feature['quality'] = { status: 'UNVERIFIED', accuracyM: null };
 const GREY = '#94A3B8';
 const boxOf = (g: Geometry): Feature['box'] => {
   const b: Feature['box'] = [180, 90, -180, -90];
@@ -41,17 +43,17 @@ export function useLayerAccess(): (id: LayerId) => boolean {
 export function useFeatures(phones: TrackSession[] = NONE): Feature[] {
   const l = useL(); const s = useData(); const ref = useRef_();
   return useMemo(() => {
-    const out: Feature[] = [];
+    const out: Feature[] = []; const known = new Map(s.featureQuality.map((x) => [x.id, x])); const official = s.communeBoundaries.length > 0 && s.communeBoundaries.every((b) => known.get(`communeBoundaries:${b.id}`)?.status === 'VERIFIED_OFFICIAL');
     const add = (layer: LayerId, raw: object, geometry: Geometry | null, x: Omit<Partial<Feature>, 'raw' | 'geometry'> & { title: string }) => {
       if (!geometry) return; const r = raw as Record<string, unknown>; const archived = x.archived ?? !!r.archivedAt;
-      out.push({ id: String(r.id), layer, code: String(r.code ?? ''), color: archived ? GREY : def(layer).color, status: null, communeId: (r.communeId as string) ?? null, sectorId: (r.sectorId as string) ?? null, facts: [], to: null, version: r.version as string | undefined, ...x, words: plain([x.title, r.code, r.nameAr, r.nameFr].filter(Boolean).join(' ')), archived, geometry, box: boxOf(geometry), raw: r });
+      out.push({ id: String(r.id), layer, code: String(r.code ?? ''), color: archived ? GREY : def(layer).color, status: null, communeId: (r.communeId as string) ?? null, sectorId: (r.sectorId as string) ?? null, quality: known.get(`${def(layer).api}:${r.id}`) ?? (layer === 'outlines' && official ? { status: 'VERIFIED_OFFICIAL', accuracyM: null } : UNKNOWN), facts: [], to: null, version: r.version as string | undefined, ...x, words: plain([x.title, r.code, r.nameAr, r.nameFr].filter(Boolean).join(' ')), archived, geometry, box: boxOf(geometry), raw: r });
     };
     const point = (r: { lat: number | null; lng: number | null }): Geometry | null => (r.lat === null || r.lng === null ? null : { type: 'Point', coordinates: [r.lng, r.lat] }); const f = (k: string, v: string): [string, string] => [l.t(k as TranslationKey), v]; const src = (x: string) => f('m.positionSource', l.e('locationSource', x)); const m2 = (n: number | null) => `${l.num(n, 0)} ${l.e('unit', 'm2')}`;
     for (const o of s.outlines) add('outlines', o, o.geometry, { title: l.name(o), status: ['outline', o.kind] });
-    for (const b of s.communeBoundaries) add('boundaries', b, b.geometry, { title: ref('communes', b.communeId), status: ['boundary', b.verified ? 'VERIFIED' : 'PENDING'], facts: [f('of.source', b.source), f('of.areaM2', m2(b.areaM2)), f('m.savedOn', l.date(b.importedOn))], to: '/communes' });
+    for (const b of s.communeBoundaries) add('boundaries', b, b.geometry, { title: ref('communes', b.communeId), facts: [f('of.source', b.source), f('of.areaM2', m2(b.areaM2)), f('m.savedOn', l.date(b.importedOn))], to: '/communes' });
     for (const x of s.sectors) if (x.status !== 'SUPERSEDED') add('sectors', x, x.geometry, { title: `${x.code} · ${l.name(x)}`, sectorId: x.id, status: ['sectorStatus', x.status], archived: x.status === 'INACTIVE', facts: [f('of.areaM2', m2(x.areaM2)), f('of.source', x.source)], to: '/sectors' });
     for (const x of s.neighborhoods as AreaFeature[]) add('neighborhoods', x, x.geometry, { title: `${x.code} · ${l.name(x)}`, facts: [f('of.type', l.e('neighborhoodType', x.type)), f('of.areaM2', m2(x.areaM2)), f('of.source', x.source)] });
-    for (const layer of ['streets', 'routes'] as const) for (const x of s[layer] as LineFeature[]) add(layer, x, x.geometry, { title: `${x.code} · ${l.name(x)}`, facts: [f('of.type', l.e(layer === 'streets' ? 'streetType' : 'routeType', x.type)), f('m.length', `${l.num(x.lengthM, 0)} m`), f('of.source', x.source)] });
+    for (const layer of ['streets', 'routes'] as const) for (const x of s[layer] as LineFeature[]) add(layer, x, x.geometry, { title: `${x.code} · ${l.name(x)}`, ...(layer === 'streets' && ROAD[x.type] && !x.archivedAt ? { color: ROAD[x.type].color } : {}), facts: [f('of.type', l.e(layer === 'streets' ? 'streetType' : 'routeType', x.type)), f('m.length', `${l.num(x.lengthM, 0)} m`), f('of.source', x.source)] });
     for (const x of s.points) { const spot = isSpot(x.type); add(spot ? 'spots' : 'points', x, point(x), { title: `${x.code} · ${l.name(x)}`, ...(x.status === 'INACTIVE' || x.spotState === 'RESOLVED' ? { color: GREY } : {}), status: x.spotState ? ['spotState', x.spotState] : ['activeStatus', x.status], facts: [f('of.type', l.e('pointType', x.type)), src(x.locationSource)], to: spot ? '/points?t=spots' : '/points' }); }
     for (const x of s.containers) add('containers', x, point(x), { title: x.code, color: x.status === 'ACTIVE' ? def('containers').color : ['DAMAGED', 'MISSING'].includes(x.status) ? '#DC2626' : GREY, status: ['containerStatus', x.status], archived: ['RETIRED', 'REPLACED'].includes(x.status), facts: [f('of.type', l.e('containerType', x.type)), f('of.capacityL', l.num(x.capacityL)), f('of.installedOn', l.date(x.installedOn)), f('of.surveyedOn', l.date((x as unknown as { surveyedOn: string | null }).surveyedOn)), src(x.locationSource)], to: '/containers' });
     for (const x of s.lighting) add('lighting', x, point(x), { title: `${x.code}${x.poleRef ? ` · ${x.poleRef}` : ''}`, color: x.condition === 'FAULTY' ? '#DC2626' : x.condition === 'OPERATIONAL' ? def('lighting').color : GREY, status: ['condition', x.condition], facts: [f('of.poleType', l.e('poleType', x.poleType)), f('of.lampTech', l.e('lampTech', x.lampTech)), f('of.poleCondition', l.e('poleCondition', (x as unknown as { poleCondition: string }).poleCondition)), f('of.streetId', ref('streets', (x as unknown as { streetId: string | null }).streetId)), src(x.locationSource)], to: '/lighting' });

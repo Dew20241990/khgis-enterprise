@@ -1,0 +1,776 @@
+[
+{
+"properties": {
+"nameAr": "الطريق الوطني 32",
+"nameFr": "RN 32",
+"type": "national_road",
+"communeId": "khenchela",
+"notes": "Handwritten on the print: number and course to be checked. North-west towards Oum El Bouaghi, south-east by El Mahmal and Ouled Rechache."
+},
+"paths": [
+[
+[
+816,
+700
+],
+[
+773,
+623
+],
+[
+741,
+573
+],
+[
+702,
+515
+],
+[
+676,
+480
+],
+[
+640,
+425
+],
+[
+618,
+395
+]
+],
+[
+[
+816,
+700
+],
+[
+841,
+708
+],
+[
+881,
+726
+],
+[
+923.5,
+754
+],
+[
+958,
+793
+],
+[
+989,
+836.5
+],
+[
+997,
+870
+],
+[
+1019,
+915
+],
+[
+1045,
+945
+],
+[
+1090,
+990
+],
+[
+1130,
+1022
+]
+]
+]
+},
+{
+"properties": {
+"nameAr": "الطريق الوطني 80",
+"nameFr": "RN 80",
+"type": "national_road",
+"communeId": "khenchela",
+"notes": "Handwritten on the print: number and course to be checked. North-east, past M'Toussa."
+},
+"paths": [
+[
+[
+816,
+700
+],
+[
+847,
+684
+],
+[
+871,
+654
+],
+[
+900,
+593
+],
+[
+908,
+536
+],
+[
+926,
+506
+],
+[
+985,
+445
+],
+[
+1025,
+418
+]
+]
+]
+},
+{
+"properties": {
+"nameAr": "الطريق الوطني 88",
+"nameFr": "RN 88",
+"type": "national_road",
+"communeId": "khenchela",
+"notes": "Handwritten on the print: number and course to be checked. West by El Hamma, Kaïs and Taouzianat; east past Aïn Touila."
+},
+"paths": [
+[
+[
+389,
+584
+],
+[
+432,
+578
+],
+[
+480,
+582
+],
+[
+528,
+593
+],
+[
+567,
+611
+],
+[
+589,
+615
+],
+[
+623,
+628
+],
+[
+669.6,
+641.7
+],
+[
+697,
+639
+],
+[
+728,
+636.5
+],
+[
+766.5,
+646.5
+],
+[
+816,
+700
+],
+[
+858,
+693
+],
+[
+923.5,
+684
+],
+[
+989,
+673.5
+],
+[
+1058,
+671
+],
+[
+1110,
+658
+],
+[
+1185,
+620
+]
+]
+]
+},
+{
+"properties": {
+"nameAr": "الطريق الوطني 83",
+"nameFr": "RN 83",
+"type": "national_road",
+"communeId": "babar",
+"notes": "Handwritten on the print: number and course to be checked. By Ensigha, Babar, Chechar and Djellal, towards Biskra."
+},
+"paths": [
+[
+[
+816,
+700
+],
+[
+828,
+726.5
+],
+[
+828,
+784
+],
+[
+819,
+836.5
+],
+[
+801,
+901
+],
+[
+828,
+932
+],
+[
+775,
+980
+],
+[
+719.5,
+1037.5
+],
+[
+641,
+1121
+],
+[
+580,
+1190
+],
+[
+505,
+1260
+],
+[
+410,
+1350
+]
+]
+]
+},
+{
+"properties": {
+"nameAr": "طريق بابار – أولاد رشاش (دون رقم)",
+"nameFr": "Babar – Ouled Rechache (sans numéro)",
+"type": "national_road",
+"communeId": "babar",
+"notes": "Handwritten on the print: number and course to be checked. Drawn in the colour of national roads without a number."
+},
+"paths": [
+[
+[
+828,
+932
+],
+[
+880,
+918
+],
+[
+950,
+913
+],
+[
+1019,
+915
+]
+]
+]
+},
+{
+"properties": {
+"nameAr": "الطريق الولائي 1",
+"nameFr": "CW 1",
+"type": "wilaya_road",
+"communeId": "remila",
+"notes": "Handwritten on the print: number and course to be checked. "
+},
+"paths": [
+[
+[
+641,
+578
+],
+[
+658,
+623
+],
+[
+669,
+640
+]
+]
+]
+},
+{
+"properties": {
+"nameAr": "الطريق الولائي 2",
+"nameFr": "CW 2",
+"type": "wilaya_road",
+"communeId": "el-hamma",
+"notes": "Handwritten on the print: number and course to be checked. "
+},
+"paths": [
+[
+[
+780,
+510
+],
+[
+767,
+558
+],
+[
+745,
+602
+],
+[
+728,
+632
+]
+]
+]
+},
+{
+"properties": {
+"nameAr": "الطريق الولائي 3",
+"nameFr": "CW 3",
+"type": "wilaya_road",
+"communeId": "ain-touila",
+"notes": "Handwritten on the print: number and course to be checked. "
+},
+"paths": [
+[
+[
+1060.9,
+695.7
+],
+[
+1054,
+684
+],
+[
+1028,
+632
+],
+[
+1017,
+584
+],
+[
+1019,
+532
+]
+]
+]
+},
+{
+"properties": {
+"nameAr": "طريق ولائي نحو بغاي (رقم غير مقروء)",
+"nameFr": "Chemin de wilaya vers Baghaï (numéro illisible)",
+"type": "wilaya_road",
+"communeId": "khenchela",
+"notes": "Handwritten on the print: number and course to be checked. The number cannot be read on the photograph."
+},
+"paths": [
+[
+[
+847,
+606
+],
+[
+832,
+645
+],
+[
+821,
+684
+],
+[
+816,
+700
+]
+]
+]
+},
+{
+"properties": {
+"nameAr": "الطريق الولائي 5A",
+"nameFr": "CW 5A",
+"type": "wilaya_road",
+"communeId": "tamza",
+"notes": "Handwritten on the print: number and course to be checked. Number read with doubt."
+},
+"paths": [
+[
+[
+671,
+708
+],
+[
+728,
+704
+],
+[
+810,
+702
+]
+]
+]
+},
+{
+"properties": {
+"nameAr": "الطريق الولائي 172",
+"nameFr": "CW 172",
+"type": "wilaya_road",
+"communeId": "chelia",
+"notes": "Handwritten on the print: number and course to be checked. "
+},
+"paths": [
+[
+[
+565,
+615
+],
+[
+554,
+650
+],
+[
+534,
+697
+],
+[
+543,
+717
+],
+[
+553,
+737
+],
+[
+551,
+757
+]
+]
+]
+},
+{
+"properties": {
+"nameAr": "الطريق الولائي 45",
+"nameFr": "CW 45",
+"type": "wilaya_road",
+"communeId": "yabous",
+"notes": "Handwritten on the print: number and course to be checked. Two branches carry this number; the northern label is read with doubt."
+},
+"paths": [
+[
+[
+452.6,
+740
+],
+[
+449.6,
+689
+],
+[
+432,
+654
+],
+[
+389,
+626
+]
+],
+[
+[
+452,
+741
+],
+[
+430,
+780
+],
+[
+380,
+815
+],
+[
+300,
+850
+]
+]
+]
+},
+{
+"properties": {
+"nameAr": "الطريق الولائي 45A",
+"nameFr": "CW 45A",
+"type": "wilaya_road",
+"communeId": "yabous",
+"notes": "Handwritten on the print: number and course to be checked. "
+},
+"paths": [
+[
+[
+452,
+741
+],
+[
+400,
+736
+],
+[
+305,
+740
+]
+]
+]
+},
+{
+"properties": {
+"nameAr": "الطريق الولائي 172A",
+"nameFr": "CW 172A",
+"type": "wilaya_road",
+"communeId": "msara",
+"notes": "Handwritten on the print: number and course to be checked. "
+},
+"paths": [
+[
+[
+532.6,
+797.8
+],
+[
+506,
+823.5
+],
+[
+467,
+836.5
+],
+[
+445,
+858
+],
+[
+430,
+856
+],
+[
+406,
+884
+],
+[
+355,
+900
+]
+]
+]
+},
+{
+"properties": {
+"nameAr": "الطريق الولائي 7",
+"nameFr": "CW 7",
+"type": "wilaya_road",
+"communeId": "khirane",
+"notes": "Handwritten on the print: number and course to be checked. "
+},
+"paths": [
+[
+[
+538,
+1061.5
+],
+[
+595,
+1057
+],
+[
+630,
+1061
+],
+[
+680,
+1040
+],
+[
+719.5,
+1037.5
+]
+]
+]
+},
+{
+"properties": {
+"nameAr": "الطريق الولائي 08",
+"nameFr": "CW 08",
+"type": "wilaya_road",
+"communeId": "chechar",
+"notes": "Handwritten on the print: number and course to be checked. South to the place marked El Meïta."
+},
+"paths": [
+[
+[
+719.5,
+1037.5
+],
+[
+732,
+1075
+],
+[
+745,
+1125
+],
+[
+747,
+1190
+],
+[
+730,
+1260
+],
+[
+725,
+1365
+],
+[
+730,
+1465
+],
+[
+747.5,
+1545
+]
+]
+]
+},
+{
+"properties": {
+"nameAr": "الطريق الولائي 09",
+"nameFr": "CW 09",
+"type": "wilaya_road",
+"communeId": "babar",
+"notes": "Handwritten on the print: number and course to be checked. By the place marked Oglat El Baâra."
+},
+"paths": [
+[
+[
+747.5,
+1545
+],
+[
+680,
+1551
+],
+[
+600,
+1546
+],
+[
+577.5,
+1490
+],
+[
+570,
+1420
+],
+[
+530,
+1370
+],
+[
+480,
+1357
+]
+]
+]
+},
+{
+"properties": {
+"nameAr": "الطريق الولائي 149A",
+"nameFr": "CW 149A",
+"type": "wilaya_road",
+"communeId": "ouled-rechache",
+"notes": "Handwritten on the print: number and course to be checked. South to the mark PK 74+400."
+},
+"paths": [
+[
+[
+948,
+896
+],
+[
+950,
+940
+],
+[
+952,
+1040
+],
+[
+960,
+1095
+],
+[
+960,
+1140
+],
+[
+930,
+1190
+],
+[
+912,
+1225
+],
+[
+912,
+1290
+],
+[
+934,
+1330
+],
+[
+925,
+1380
+],
+[
+910,
+1457.5
+]
+]
+]
+}
+]

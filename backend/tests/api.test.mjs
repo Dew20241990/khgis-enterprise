@@ -400,3 +400,37 @@ describe('phone tracking', () => {
   });
   test('tracking never makes a vehicle device "connected" and never enters the typed positions', async () => { assert.equal((await list(admin, 'vehicles')).find((v) => v.id === T.truck.id).gpsStatus, 'NOT_INSTALLED'); assert.ok(!(await list(admin, 'vehicleLocations')).some((x) => x.vehicleId === T.truck.id)); });
 });
+
+describe('cartography: reliability, reference maps, roads and boundaries from files', () => {
+  const line = (dx = 0) => ({ type: 'LineString', coordinates: [[7.10 + dx, 35.40], [7.12 + dx, 35.41]] }); const one = async (n, name) => (await list(admin, n)).find((x) => x.nameAr === name); const quality = async (layer, id) => (await list(admin, 'featureQuality')).find((x) => x.id === `${layer}:${id}`);
+  const X = {}; const put = (c, layer, id, b) => c.put(`/map/quality/${layer}/${id}`, b);
+  test('a file states how reliable each shape is, but never that it is official', async () => {
+    const f = (nameAr, dx, x = {}) => ({ geometry: line(dx), properties: { nameAr, type: 'national_road', commune: 'khenchela', ...x } });
+    const r = await C.gis.post('/map/import/streets', { source: 'handwritten map', dryRun: false, skipInvalid: true, features: [f('RN test', 0, { verification: 'PRELIMINARY', accuracyM: 3911, digitizedOn: day(-1), sourceCrs: 'EPSG:32632' }), f('RN plain', 0.1), f('RN official', 0.2, { verification: 'VERIFIED_OFFICIAL' }), f('RN bad', 0.3, { verification: 'SURE' }), f('RN crs', 0.4, { sourceCrs: 'Lambert' })] });
+    assert.deepEqual([r.saved, r.errors.map((e) => `${e.index}:${e.code}`)], [2, ['2:QUALITY_NOT_IMPORTABLE', '3:INVALID_VALUE', '4:INVALID_VALUE']]); X.road = await one('streets', 'RN test'); const q = await quality('streets', X.road.id); assert.deepEqual([X.road.type, q.status, q.accuracyM, q.digitizedOn, q.sourceCrs, q.source, q.setBy], ['national_road', 'PRELIMINARY', 3911, day(-1), 'EPSG:32632', 'handwritten map', 'gis']);
+    assert.equal((await quality('streets', (await one('streets', 'RN plain')).id)).status, 'UNVERIFIED');
+  });
+  test('only an authorised account makes a record official, with a reference; changing the shape removes that state', async () => {
+    await C.leader.refused('FORBIDDEN', 'PUT', `/map/quality/streets/${X.road.id}`, { status: 'UNVERIFIED' }); const point = await C.planner.post('/points', { nameAr: 'نقطة الجودة', type: 'public_point', communeId: 'khenchela', lat: 35.44, lng: 7.13 });
+    await put(C.planner, 'points', point.id, { status: 'REFERENCE_DIGITIZED' }); await C.planner.refused('FORBIDDEN', 'PUT', `/map/quality/points/${point.id}`, { status: 'VERIFIED_OFFICIAL', reference: 'x' }); await C.gis.refused('REQUIRED', 'PUT', `/map/quality/streets/${X.road.id}`, { status: 'VERIFIED_OFFICIAL' });
+    assert.equal((await put(C.gis, 'streets', X.road.id, { status: 'VERIFIED_OFFICIAL', reference: 'DTP Khenchela, 12/2026', source: 'DTP' })).status, 'VERIFIED_OFFICIAL'); await C.gis.put(`/features/streets/${X.road.id}/geometry`, { geometry: line(0.001), version: X.road.version, reason: 'moved' }); assert.equal((await quality('streets', X.road.id)).status, 'PRELIMINARY');
+    await C.gis.refused('NOT_FOUND', 'PUT', `/map/quality/streets/${randomUUID()}`, { status: 'PRELIMINARY' }); assert.ok((await admin.get('/resources/audit?pageSize=200')).items.some((a) => a.action === 'quality'));
+  });
+  test('commune boundaries from a file are never official and never replace an existing one', async () => {
+    const g = (x) => box(x, 35.0, 0.05, 0.05); const before = (await list(admin, 'communeBoundaries')).map((b) => b.communeId); const free = ['yabous', 'remila', 'djellal'].filter((c) => !before.includes(c)); const taken = before[0];
+    const features = [{ geometry: g(6.5), properties: { communeId: free[0], verification: 'UNVERIFIED' } }, ...(taken ? [{ geometry: g(6.7), properties: { communeId: taken } }] : []), { geometry: g(6.8), properties: { communeId: 'nowhere' } }];
+    await C.planner.refused('FORBIDDEN', 'POST', '/map/import/communeBoundaries', { source: 'open data', features }); const r = await C.gis.post('/map/import/communeBoundaries', { source: 'open data', features, skipInvalid: true }); assert.equal(r.saved, 1); if (taken) assert.equal(r.errors[0].code, 'BOUNDARY_EXISTS');
+    const b = (await list(admin, 'communeBoundaries')).find((x) => x.communeId === free[0]); assert.equal(b.verified, false); await put(C.gis, 'communeBoundaries', b.id, { status: 'VERIFIED_OFFICIAL', reference: 'Decree test' }); assert.equal((await list(admin, 'communeBoundaries')).find((x) => x.id === b.id).verified, true);
+    const again = await C.gis.post('/map/import/communeBoundaries', { source: 'open data', features: [features[0]], dryRun: true }); assert.equal(again.errors[0].code, 'BOUNDARY_EXISTS'); await C.gis.post(`/communes/${free[0]}/boundary/archive`, { reason: 'test' });
+  });
+  test('the reliability of a layer closed to a role is closed too', async () => {
+    const seen = async () => (await list(C.planner, 'featureQuality')).some((x) => x.layer === 'streets'); assert.equal(await seen(), true); await C.gis.put('/map/layers/streets', { shown: true, roles: ['DRIVER'] }); assert.equal(await seen(), false); await C.gis.put('/map/layers/streets', { shown: true, roles: [] }); assert.equal(await seen(), true);
+  });
+  test('an export carries the reliability of every shape', async () => { const g = await C.gis.get('/map/export/streets'); const f = g.features.find((x) => x.id === X.road.id); assert.deepEqual([f.properties.verification, f.properties.reference], ['PRELIMINARY', 'DTP Khenchela, 12/2026']); assert.ok(g.features.every((x) => x.properties.verification)); });
+  test('a reference map needs control points and measured errors', async () => {
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('map')]); const file = await C.gis.ok('POST', '/api/v1/files?category=DOCUMENT', png); const cp = [1, 2, 3].map((n) => ({ label: `P${n}`, lng: 7 + n / 10, lat: 35, errorM: n * 100 }));
+    const b = { name: 'Road map', fileId: file.id, bounds: [6.4, 34.3, 7.6, 35.8], source: 'photograph', method: 'spline', sourceCrs: 'EPSG:32632', controlPoints: cp, rmseM: 3911, maxErrorM: 11286 };
+    await C.planner.refused('FORBIDDEN', 'POST', '/map/references', b); await C.gis.refused('REFERENCE_CONTROL', 'POST', '/map/references', { ...b, controlPoints: cp.slice(0, 2) }); await C.gis.refused('REFERENCE_CONTROL', 'POST', '/map/references', { ...b, rmseM: null }); await C.gis.refused('INVALID_VALUE', 'POST', '/map/references', { ...b, bounds: [7, 35, 6, 36] }); await C.gis.refused('INVALID_VALUE', 'POST', '/map/references', { ...b, status: 'VERIFIED_OFFICIAL' });
+    const m = await C.gis.post('/map/references', b); assert.deepEqual([m.status, m.bounds, m.controlPoints.length, m.rmseM], ['UNVERIFIED', b.bounds, 3, 3911]); const n = await C.gis.put(`/map/references/${m.id}`, { ...b, enabled: false, version: m.version }); assert.equal(n.enabled, false); await C.gis.refused('STALE_RECORD', 'PUT', `/map/references/${m.id}`, { ...b, version: m.version });
+  });
+});

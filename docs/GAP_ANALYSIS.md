@@ -12,7 +12,8 @@ React 18 / TypeScript / Leaflet interface; ASP.NET Core 10 API; PostgreSQL 16 wi
 |---|---|
 | 4. Manual waste | **Done** on 2026-12-30: migration `0004`, API, screens, tests |
 | 2. GIS and interface | **Done** on 2026-12-30: migration `0005`, map editor, Arabic typography, tests. Details below |
-| 3. Mobile GPS | Planned |
+| 3. Mobile GPS | Server, screens and Android code done on 2026-12-30: migration `0006`. **Test on phones still to be done** |
+| Maps of Khenchela | **Done** on 2026-12-30: migration `0007`, [CARTOGRAPHY](CARTOGRAPHY.md). Town plan not georeferenced |
 | 5. Reports | Letterhead planned; contents wait for the official templates |
 
 ## Phase 2 as built
@@ -30,6 +31,16 @@ React 18 / TypeScript / Leaflet interface; ASP.NET Core 10 API; PostgreSQL 16 wi
 Deliberate choices: no drawing plug-in was added, the editor uses Leaflet's own markers; a record used elsewhere cannot be deleted, only archived; archiving a sector makes it inactive, archiving a container retires it.
 
 **Interface.** Fonts were requested from Google's servers, so Arabic fell back to a system font on a closed network. They are now files of the application. See [DESIGN_SYSTEM](DESIGN_SYSTEM.md).
+
+## Phase 3 and cartography as built
+
+| Brief | Built | Still missing |
+|---|---|---|
+| Phone sessions | Start, positions in batches, end, closing by the office; no duplicate, nothing discarded silently | Test with real phones |
+| Dashboard | Live state, driver, vehicle, tour, history with stops and gaps, filters, consultations recorded | Retention period |
+| Georeferencing | Wilaya sheet with 20 points and measured errors | Town plan: scan, points, permission |
+| Reliability | Four states per record, promotion reserved to a right | Official sources |
+| Labels, legend, print | Arabic, French or both; pictograms; A4 and A3 | Test on a printer |
 
 ## Gap analysis before these phases
 

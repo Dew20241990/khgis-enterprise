@@ -89,7 +89,7 @@ export const api = {
   put: async <T = unknown>(path: string, body: unknown): Promise<T> => json<T>(await authorised('PUT', path, body)),
   /** Sign-in calls: no automatic refresh, a 401 is the answer itself. */
   auth: async (path: string, body?: unknown): Promise<SessionResponse> => json<SessionResponse>(await send('POST', path, body)),
-  upload: async (blob: Blob, category: 'BEFORE' | 'AFTER' | 'ASSET' | 'MAINTENANCE', capturedAt?: string): Promise<string> =>
+  upload: async (blob: Blob, category: 'BEFORE' | 'AFTER' | 'ASSET' | 'MAINTENANCE' | 'DOCUMENT', capturedAt?: string): Promise<string> =>
     (await json<{ id: string }>(await authorised('POST', `/files?category=${category}${capturedAt ? `&capturedAt=${encodeURIComponent(capturedAt)}` : ''}`, blob))).id,
   file: async (id: string): Promise<Blob> => { const r = await authorised('GET', `/files/${id}`); if (!r.ok) throw await failure(r); return r.blob(); },
 };

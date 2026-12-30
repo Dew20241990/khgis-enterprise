@@ -11,7 +11,7 @@ public static class ReadModule
         ["communes"] = "ops.view", ["communeBoundaries"] = "ops.view", ["sectors"] = "ops.view", ["sectorVersions"] = "ops.view", ["employees"] = "ops.view", ["teams"] = "ops.view", ["assignments"] = "ops.view",
         ["vehicles"] = "ops.view", ["gpsDevices"] = "report.view", ["vehicleLocations"] = "ops.view", ["fuel"] = "report.view", ["equipment"] = "ops.view", ["points"] = "ops.view", ["containers"] = "ops.view", ["qrCodes"] = "ops.view",
         ["tours"] = "ops.view", ["waste"] = "ops.view", ["wasteCorrections"] = "ops.view", ["wasteCategories"] = "ops.view", ["centers"] = "ops.view", ["interventions"] = "ops.view", ["workOrders"] = "ops.view", ["plans"] = "ops.view", ["lighting"] = "ops.view", ["green"] = "ops.view",
-        ["neighborhoods"] = "ops.view", ["streets"] = "ops.view", ["routes"] = "ops.view", ["assets"] = "ops.view", ["outlines"] = "ops.view", ["mapLayers"] = "ops.view", ["mapProviders"] = "ops.view",
+        ["neighborhoods"] = "ops.view", ["streets"] = "ops.view", ["routes"] = "ops.view", ["assets"] = "ops.view", ["outlines"] = "ops.view", ["mapLayers"] = "ops.view", ["mapProviders"] = "ops.view", ["featureQuality"] = "ops.view", ["referenceMaps"] = "ops.view",
         ["audit"] = "audit.view", ["users"] = "user.manage", ["roles"] = "user.manage",
     };
     private static readonly Dictionary<string, string> Layers = new() { ["points"] = "collection_points", ["containers"] = "containers", ["lighting"] = "lighting_assets", ["green"] = "green_spaces", ["sectors"] = "sectors", ["interventions"] = "interventions", ["neighborhoods"] = "neighborhoods", ["streets"] = "streets", ["routes"] = "routes", ["assets"] = "map_assets" };

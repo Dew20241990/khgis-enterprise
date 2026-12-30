@@ -13,9 +13,10 @@ public static class MapModule
     private static readonly Dictionary<string, Kind> Kinds = new()
     {
         ["neighborhoods"] = new("neighborhoods", Shape.Area, "gis.edit", ["neighborhood", "district", "housing_estate", "industrial_zone", "rural"], "QRT"),
-        ["streets"] = new("streets", Shape.Line, "gis.edit", ["street", "avenue", "road", "alley", "path"], "RUE"),
+        ["streets"] = new("streets", Shape.Line, "gis.edit", ["street", "avenue", "road", "alley", "path", "national_road", "wilaya_road", "communal_road"], "RUE"),
         ["routes"] = new("routes", Shape.Line, "gis.edit", ["collection", "sweeping", "transfer"], "ITN"),
-        ["assets"] = new("map_assets", Shape.Point, "gis.edit", ["other", "office", "depot", "workshop", "water_point", "electrical_cabinet", "tree", "bench", "sign"], "EQP"),
+        ["assets"] = new("map_assets", Shape.Point, "gis.edit", ["other", "office", "depot", "workshop", "water_point", "electrical_cabinet", "tree", "bench", "sign",
+            "administration", "court", "security", "civil_protection", "hospital", "clinic", "school", "university", "mosque", "cemetery", "post_office", "market", "youth_center", "sports", "bus_station", "taxi_station", "parking", "fuel_station"], "EQP"),
         ["points"] = new("collection_points", Shape.Point, "point.manage", ["public_point", "street_accumulation", "container_point", "illegal_dump", "black_spot", "emergency"], "PC"),
         ["lighting"] = new("lighting_assets", Shape.Point, "asset.manage", []),
         ["green"] = new("green_spaces", Shape.Area, "asset.manage", ["park", "garden", "green_area", "tree_zone", "planting_zone", "irrigation_zone", "maintenance_area"]),
@@ -75,6 +76,12 @@ public static class MapModule
     public static string? Access(Tx tx, string resource)
     {
         if (tx.Me.Roles.Contains("SYSTEM_ADMIN")) return "";
+        if (resource == "featureQuality")
+        {
+            // The reliability of a layer is as closed as the layer itself.
+            var closed = tx.Many("SELECT DISTINCT resource FROM ops.map_layers WHERE roles IS NOT NULL AND NOT roles && $1::text[]", (object)tx.Me.Roles.ToArray()).Select(r => r[0]!).Where(x => x.All(char.IsAsciiLetter)).ToArray();
+            return closed.Length == 0 ? "" : $" AND doc->>'layer' NOT IN ('{string.Join("','", closed)}')";
+        }
         var hidden = tx.Many("SELECT id FROM ops.map_layers WHERE resource = $1 AND roles IS NOT NULL AND NOT roles && $2::text[]", resource, tx.Me.Roles.ToArray()).Select(r => r[0]!).ToArray();
         if (hidden.Length == 0) return "";
         if (resource != "points" || hidden.Length == 2) return null;
@@ -123,7 +130,7 @@ public static class MapModule
             try { tx.Exec($"DELETE FROM ops.{k.Table} WHERE id = $1", id); } catch (PgException e) when (e.SqlState == "23503") { throw new OpsException("ASSET_IN_USE", ("ref", "")); }
             return "{}";
         }));
-        api.MapPost("/map/import/{layer}", (string layer, Import r, HttpContext c) => c.Command(Archivable(layer).Permission, "import", tx => ImportAll(tx, layer, r))).WithMetadata(new RequestSizeLimitAttribute(25 * 1024 * 1024));
+        api.MapPost("/map/import/{layer}", (string layer, Import r, HttpContext c) => c.Command(layer == "communeBoundaries" ? "geo.import" : Archivable(layer).Permission, "import", tx => ImportAll(tx, layer, r))).WithMetadata(new RequestSizeLimitAttribute(25 * 1024 * 1024));
         api.MapGet("/map/export/{layer}", (string layer, bool? archived, HttpContext c) =>
         {
             if (!Kinds.ContainsKey(layer) && layer is not ("sectors" or "communeBoundaries" or "centers")) throw new OpsException("NOT_FOUND");
@@ -131,7 +138,7 @@ public static class MapModule
             {
                 var where = Access(tx, layer) ?? throw new OpsException("FORBIDDEN");
                 tx.Exec("SELECT audit.write('export', $1, '', $1)", layer);
-                return tx.Scalar($"SELECT jsonb_build_object('type', 'FeatureCollection', 'name', $1::text, 'features', coalesce(jsonb_agg(jsonb_build_object('type', 'Feature', 'id', doc->>'id', 'geometry', CASE WHEN jsonb_typeof(doc->'geometry') = 'object' THEN doc->'geometry' WHEN jsonb_typeof(doc->'lat') = 'number' THEN jsonb_build_object('type', 'Point', 'coordinates', jsonb_build_array(doc->'lng', doc->'lat')) END, 'properties', doc - ARRAY['geometry','lat','lng','version','photoIds'])) FILTER (WHERE jsonb_typeof(doc->'geometry') = 'object' OR jsonb_typeof(doc->'lat') = 'number'), '[]')) FROM api.\"{layer}\" WHERE ($2::boolean OR doc->>'archivedAt' IS NULL){where}", layer, archived == true)!;
+                return tx.Scalar($"SELECT jsonb_build_object('type', 'FeatureCollection', 'name', $1::text, 'features', coalesce(jsonb_agg(jsonb_build_object('type', 'Feature', 'id', doc->>'id', 'geometry', CASE WHEN jsonb_typeof(doc->'geometry') = 'object' THEN doc->'geometry' WHEN jsonb_typeof(doc->'lat') = 'number' THEN jsonb_build_object('type', 'Point', 'coordinates', jsonb_build_array(doc->'lng', doc->'lat')) END, 'properties', doc - ARRAY['geometry','lat','lng','version','photoIds'] || coalesce((SELECT jsonb_build_object('verification', q.status, 'accuracyM', q.accuracy_m, 'digitizedOn', q.digitized_on, 'sourceCrs', q.source_crs, 'reference', q.reference) FROM ops.feature_quality q WHERE q.layer = $1 AND q.record_id::text = doc->>'id'), jsonb_build_object('verification', 'UNVERIFIED')))) FILTER (WHERE jsonb_typeof(doc->'geometry') = 'object' OR jsonb_typeof(doc->'lat') = 'number'), '[]')) FROM api.\"{layer}\" WHERE ($2::boolean OR doc->>'archivedAt' IS NULL){where}", layer, archived == true)!;
             }));
         });
         api.MapGet("/map/roles", (HttpContext c) => Http.Json(c.Query("gis.configure", tx => tx.Scalar("SELECT jsonb_agg(jsonb_build_object('code', code, 'nameAr', name_ar, 'nameFr', name_fr, 'nameEn', name_en) ORDER BY code) FROM auth.roles")!)));
@@ -177,7 +184,7 @@ public static class MapModule
     /// <summary>Each shape is checked on its own. By default one invalid shape cancels the whole file; a trial run saves nothing.</summary>
     private static string ImportAll(Tx tx, string layer, Import r)
     {
-        var k = Of(layer); var source = Check.Text(r.Source, "source", 300); var list = r.Features ?? [];
+        var boundaries = layer == "communeBoundaries"; var k = boundaries ? new Kind("", Shape.Area, "geo.import", []) : Of(layer); var source = Check.Text(r.Source, "source", 300); var list = r.Features ?? [];
         if (list.Length is 0 or > 5000) throw new OpsException(list.Length == 0 ? "IMPORT_EMPTY" : "BATCH_SIZE", ("max", 5000));
         var communes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var x in tx.Many("SELECT id, name_ar, name_fr FROM geo.communes")) foreach (var n in new[] { x[0]!, x[1]!, x[2]! }) communes[n] = x[0]!;
@@ -190,6 +197,17 @@ public static class MapModule
             {
                 var named = Prop(p, "communeId", "commune", "COMMUNE", "baladiya"); var commune = named is null ? r.CommuneId : communes.TryGetValue(named, out var found) ? found : throw new OpsException("INVALID_VALUE", ("field", "communeId"));
                 var geom = Geometry(tx, k.Shape, list[i].Geometry);
+                // A file cannot declare its own content official: that is a later decision of an authorised account.
+                var state = Prop(p, "verification") ?? "UNVERIFIED"; if (state == "VERIFIED_OFFICIAL") throw new OpsException("QUALITY_NOT_IMPORTABLE");
+                CartographyModule.Quality quality = new(state, source, Prop(p, "digitizedOn") is { } on ? DateOnly.TryParse(on, out var d) ? d : throw new OpsException("INVALID_VALUE", ("field", "digitizedOn")) : null, Prop(p, "accuracyM") is { } acc ? double.TryParse(acc, System.Globalization.CultureInfo.InvariantCulture, out var m) ? m : throw new OpsException("INVALID_VALUE", ("field", "accuracyM")) : null, Prop(p, "sourceCrs"), null);
+                if (boundaries)
+                {
+                    if (commune is null) throw new OpsException("REQUIRED", ("field", "communeId"));
+                    // A boundary already there is never replaced by a file; it is changed one by one, with its reason.
+                    if (tx.Is("SELECT EXISTS (SELECT 1 FROM geo.commune_boundaries WHERE commune_id = $1 AND status <> 'REPLACED')", commune)) throw new OpsException("BOUNDARY_EXISTS");
+                    var b = tx.Scalar("INSERT INTO geo.commune_boundaries (commune_id, geom, source, file_name, status, imported_by) VALUES ($1,$2::geometry,$3,'','PENDING',$4) RETURNING id", commune, geom, source, tx.Me.Id)!;
+                    CartographyModule.Save(tx, layer, Guid.Parse(b), quality); ids.Add(b); tx.Exec("RELEASE SAVEPOINT one"); continue;
+                }
                 if (tx.Is($"SELECT EXISTS (SELECT 1 FROM ops.{k.Table} WHERE geom && $1::geometry AND ST_Equals(geom, $1::geometry) AND archived_at IS NULL)", geom)) throw new OpsException("GEOM_DUPLICATE");
                 string? code = Prop(p, "code", "CODE"), ar = Prop(p, "nameAr", "name_ar", "name:ar", "name", "NAME", "nom", "NOM"), fr = Prop(p, "nameFr", "name_fr", "name:fr", "name", "NAME", "nom", "NOM"), type = Prop(p, "type"), notes = Prop(p, "notes", "description");
                 double[]? at = k.Shape == Shape.Point ? list[i].Geometry!.Value.GetProperty("coordinates").EnumerateArray().Take(2).Select(v => v.GetDouble()).ToArray() : null;
@@ -206,7 +224,7 @@ public static class MapModule
                     id = JsonDocument.Parse(doc).RootElement.GetProperty("id").GetString()!;
                     if (layer == "green") tx.Exec("UPDATE ops.green_spaces SET geom = $2::geometry WHERE id = $1::uuid", id, geom);
                 }
-                ids.Add(id); tx.Exec("RELEASE SAVEPOINT one");
+                CartographyModule.Save(tx, layer, Guid.Parse(id), quality); ids.Add(id); tx.Exec("RELEASE SAVEPOINT one");
             }
             catch (Exception e) when (e is OpsException or PgException)
             {

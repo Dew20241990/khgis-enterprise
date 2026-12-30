@@ -43,13 +43,19 @@ Sign in, change the password, then follow the list on the dashboard: employees a
 
 Fonts are part of the application. Only the map background needs Internet.
 
+## Phones and maps
+
+- **Tracking application:** build it with the institution's key ([android/README](../android/README.md)), install it on each phone, then run the [device test](MOBILE_TRACKING.md#device-test) before real use.
+- **Roads and boundaries of Khenchela:** *Map → Edit map → Import file*, with the two files of `gis/data`. They stay marked preliminary and unverified. Backup first.
+- **Reference map:** *Map settings → Reference maps*, with the picture and the JSON made by `gis/wilaya_map.py`.
+
 ## Update
 
 ```bash
 cd /opt/oures/deploy && docker compose --profile tools run --rm tools backup && git pull && docker compose up -d --build
 ```
 
-The database structure changes in this version (migrations `0004` and `0005`). The `migrate` service first makes a backup and verifies it; if that fails, nothing is changed. Then reload the page twice on each phone to replace the stored application.
+The database structure changes in this version (migrations `0004` to `0007`). The `migrate` service first makes a backup and verifies it; if that fails, nothing is changed. Then reload the page twice on each phone to replace the stored application.
 
 ## If something fails
 

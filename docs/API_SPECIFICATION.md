@@ -16,6 +16,8 @@ Base path `/api/v1`, JSON, camelCase. Times are ISO 8601 UTC; dates `YYYY-MM-DD`
 | Registers | `POST`, `PUT` `/points`, `/vehicles`, `/equipment`, `/lighting`, `/green`; `PUT /green/{id}/boundary` |
 | Main map | `POST /features/{layer}`, `PUT /features/{layer}/{id}` for `neighborhoods`, `streets`, `routes`, `assets`. `PUT /features/{layer}/{id}/geometry` (also `points`, `lighting`, `containers`, `green`): GeoJSON, version, reason. `POST /features/{layer}/{id}/` `archive`, `restore`, `delete`. `GET /features/{id}/history`. `POST /communes/{id}/boundary/archive`, `/containers/survey` |
 | Map files and settings | `POST /map/import/{layer}` (`dryRun`, `skipInvalid`), `GET /map/export/{layer}?archived=`, `PUT /map/layers/{id}`, `GET /map/roles`, `POST`, `PUT` `/map/providers` |
+| Reliability and reference maps | `PUT /map/quality/{layer}/{id}` (official state needs `gis.verify` and a reference); `POST`, `PUT` `/map/references` (at least three control points and measured errors) |
+| Phone tracking | `GET /tracking/options`, `/mine`, `/live`, `/sessions?from&to&vehicleId&employeeId&tourId&state`, `/sessions/{id}`, `/sessions/{id}/export`, `/access`; `POST /tracking/sessions`, `/sessions/{id}/points` (500 at most; answers accepted, duplicates, refused), `/sessions/{id}/end`, `/sessions/{id}/close` |
 | Tours | `POST /tours`, `PUT /tours/{id}`; `POST /tours/{id}/` `assign`, `start`, `stops`, `incidents`, `waste`, `complete`, `verify`, `return`, `close`, `cancel` |
 | Waste | `POST /waste` (tour optional), `PUT /waste/{id}`, `POST /waste/{id}/` `approve`, `void`, `corrections`, `corrections/void`; `POST /waste-corrections/{id}/decide`; `POST`, `PUT` `/waste-categories`, `/centers`. `POST /tours/{id}/waste` takes the same body. Any weighbridge member is refused with `WEIGHBRIDGE_DISABLED` |
 | Containers | `POST /containers` (batch), `/containers/ready`, `/containers/distribute`; `POST /containers/{id}/` `install`, `activate`, `status`, `replace`; `POST /qr-codes`, `/qr-codes/printed` |
@@ -26,4 +28,4 @@ Base path `/api/v1`, JSON, camelCase. Times are ISO 8601 UTC; dates `YYYY-MM-DD`
 
 The exact members of each request are the records at the end of each file in `backend/src/Oures.Api/Modules`; examples are in `backend/tests/api.test.mjs`.
 
-There is **no endpoint receiving GPS telemetry** yet: no device or protocol has been chosen.
+There is **no endpoint for devices fixed in vehicles** yet: none has been chosen. Phone positions are a separate source, `MOBILE_GPS`.

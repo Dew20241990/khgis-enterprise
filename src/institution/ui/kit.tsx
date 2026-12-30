@@ -61,6 +61,7 @@ export function useAct() {
 }
 
 const TONES: Record<string, BadgeTone> = {
+  VERIFIED_OFFICIAL: 'success', REFERENCE_DIGITIZED: 'info', PRELIMINARY: 'warning', UNVERIFIED: 'neutral',
   ACTIVE: 'success', INSTALLED: 'success', OPERATIONAL: 'success', AVAILABLE: 'success', VERIFIED: 'success', CLOSED: 'neutral', RESOLVED: 'success', GOOD: 'success', CONNECTED: 'success', CONFIRMED: 'success', DONE: 'success',
   APPROVED: 'success', RECORDED: 'warning', VOID: 'neutral',
   OFFLINE: 'neutral', SYNC_PENDING: 'warning', IN_PROGRESS: 'warning', MAINTENANCE: 'warning', SUBMITTED: 'warning', COMPLETED: 'warning', PENDING: 'warning', PENDING_CONNECTION: 'warning', FAIR: 'warning', PARTIAL: 'warning', UNDER_MAINTENANCE: 'warning',

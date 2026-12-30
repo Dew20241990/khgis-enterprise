@@ -1,0 +1,141 @@
+{
+ "date": "2026-12-30",
+ "crs_fit": "EPSG:32632",
+ "crs_output": "EPSG:4326",
+ "control_points": 20,
+ "affine": {
+  "rmse_m": 2830,
+  "max_m": 7118,
+  "leave_one_out_rmse_m": 3484,
+  "leave_one_out_max_m": 9359
+ },
+ "thin_plate_spline": {
+  "leave_one_out_rmse_m": 3911,
+  "leave_one_out_median_m": 2503,
+  "leave_one_out_max_m": 11286
+ },
+ "metres_per_pixel_from_control_points": 125.6,
+ "metres_per_pixel_from_printed_scale_bar": 87.0,
+ "points": [
+  {
+   "commune": "remila",
+   "label": "REMILA",
+   "affine_residual_m": 663,
+   "left_out_m": 2492
+  },
+  {
+   "commune": "taouzient",
+   "label": "TAOUZIENT",
+   "affine_residual_m": 1640,
+   "left_out_m": 3733
+  },
+  {
+   "commune": "kais",
+   "label": "KAIS",
+   "affine_residual_m": 1123,
+   "left_out_m": 2040
+  },
+  {
+   "commune": "el-hamma",
+   "label": "El-HAMMA",
+   "affine_residual_m": 2873,
+   "left_out_m": 3592
+  },
+  {
+   "commune": "khenchela",
+   "label": "KHENCHELA",
+   "affine_residual_m": 1215,
+   "left_out_m": 1875
+  },
+  {
+   "commune": "ensigha",
+   "label": "N'SIGHA",
+   "affine_residual_m": 596,
+   "left_out_m": 932
+  },
+  {
+   "commune": "el-mahmal",
+   "label": "EL-MAHMEL",
+   "affine_residual_m": 3146,
+   "left_out_m": 2938
+  },
+  {
+   "commune": "ain-touila",
+   "label": "AIN-TOUILA",
+   "affine_residual_m": 262,
+   "left_out_m": 3087
+  },
+  {
+   "commune": "mtoussa",
+   "label": "M'TOUSSA",
+   "affine_residual_m": 3729,
+   "left_out_m": 2394
+  },
+  {
+   "commune": "yabous",
+   "label": "YABOUS",
+   "affine_residual_m": 4045,
+   "left_out_m": 4851
+  },
+  {
+   "commune": "chelia",
+   "label": "CHELIA",
+   "affine_residual_m": 1293,
+   "left_out_m": 614
+  },
+  {
+   "commune": "bouhmama",
+   "label": "BOUHMAMA",
+   "affine_residual_m": 1648,
+   "left_out_m": 266
+  },
+  {
+   "commune": "msara",
+   "label": "M'SARA",
+   "affine_residual_m": 3426,
+   "left_out_m": 3761
+  },
+  {
+   "commune": "tamza",
+   "label": "TAMZA",
+   "affine_residual_m": 3026,
+   "left_out_m": 4865
+  },
+  {
+   "commune": "babar",
+   "label": "BABAR",
+   "affine_residual_m": 3015,
+   "left_out_m": 6107
+  },
+  {
+   "commune": "ouled-rechache",
+   "label": "O.RECHACHE",
+   "affine_residual_m": 7118,
+   "left_out_m": 11286
+  },
+  {
+   "commune": "khirane",
+   "label": "KHEIRANE",
+   "affine_residual_m": 834,
+   "left_out_m": 1955
+  },
+  {
+   "commune": "chechar",
+   "label": "CHECHAR",
+   "affine_residual_m": 727,
+   "left_out_m": 1010
+  },
+  {
+   "commune": "djellal",
+   "label": "DJELAL",
+   "affine_residual_m": 2003,
+   "left_out_m": 1698
+  },
+  {
+   "commune": "el-oueldja",
+   "label": "EL-OULDJA",
+   "affine_residual_m": 3895,
+   "left_out_m": 2513
+  }
+ ]
+}

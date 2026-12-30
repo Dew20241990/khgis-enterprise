@@ -25,11 +25,11 @@ function Fit({ points, signature }: { points: [number, number][]; signature: str
 }
 const plain = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 /** The background chosen by the institution. Its absence never hides the records drawn over it. */
-function Background({ id }: { id?: string }) {
+export function Background({ id }: { id?: string }) {
   const list = useSession((s) => s.data.mapProviders); const l = useL(); const [failed, setFailed] = useState(false);
   const p: Pick<MapProvider, 'code' | 'url' | 'overlayUrls' | 'attribution' | 'maxZoom'> = list.find((x) => x.enabled && x.code === id) ?? list.find((x) => x.enabled && x.kind === 'streets') ?? list.find((x) => x.enabled) ?? { code: 'osm', url: BASEMAPS.osm.url, overlayUrls: [], attribution: '© OpenStreetMap contributors', maxZoom: 19 };
   const common = { maxZoom: 22, maxNativeZoom: p.maxZoom, subdomains: 'abc' };
-  return <><TileLayer key={p.code + p.url} url={p.url} attribution={plain(p.attribution)} {...common} eventHandlers={{ tileerror: () => setFailed(true), tileload: () => setFailed(false) }} />{p.overlayUrls.map((u) => <TileLayer key={u} url={u} {...common} />)}{failed && <div className="pointer-events-none absolute bottom-10 start-1/2 z-[450] -translate-x-1/2 rounded-lg bg-ink-900/80 px-3 py-1.5 text-xs text-white" role="status" dir="auto">{l.t('m.noBackground')}</div>}</>;
+  return <><TileLayer key={p.code + p.url} url={p.url} attribution={plain(p.attribution)} {...common} eventHandlers={{ tileerror: () => setFailed(true), tileload: () => setFailed(false) }} />{p.overlayUrls.map((u) => <TileLayer key={u} url={u} {...common} />)}{failed && <div className="no-paper pointer-events-none absolute bottom-10 start-1/2 z-[450] -translate-x-1/2 rounded-lg bg-ink-900/80 px-3 py-1.5 text-xs text-white" role="status" dir="auto">{l.t('m.noBackground')}</div>}</>;
 }
 export function BaseMap({ children, className, fit = [], signature = '', basemap }: { children?: ReactNode; className?: string; fit?: [number, number][]; signature?: string; basemap?: string }) {
   return (

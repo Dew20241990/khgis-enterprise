@@ -137,4 +137,9 @@ SELECT pg_temp.refuses('a phone presented as a vehicle device', $$INSERT INTO op
 SELECT pg_temp.refuses('closing by the office without a reason', $$UPDATE ops.tracking_sessions SET status='ENDED', ended_at=now(), end_reason='OFFICE', closed_by=pg_temp.u(1)$$, 'check');
 INSERT INTO ops.tracking_access (user_id,kind) VALUES (pg_temp.u(1),'LIVE');
 SELECT pg_temp.refuses('erasing the list of consultations', $$DELETE FROM ops.tracking_access$$, 'TRACK_IMMUTABLE');
+SELECT pg_temp.refuses('official without a reference', $$INSERT INTO ops.feature_quality (layer,record_id,status,set_by) VALUES ('streets',pg_temp.u(300),'VERIFIED_OFFICIAL',pg_temp.u(1))$$, 'quality_reference');
+SELECT pg_temp.refuses('unknown reliability', $$INSERT INTO ops.feature_quality (layer,record_id,status) VALUES ('streets',pg_temp.u(300),'SURE')$$, 'check');
+INSERT INTO ops.map_assets (id,code,name_ar,type,commune_id,geom,source) VALUES (pg_temp.u(301),'A9','x','mosque','khenchela',ST_SetSRID(ST_Point(7.1,35.4),4326),'t'); INSERT INTO ops.feature_quality (layer,record_id,status,reference,set_by) VALUES ('assets',pg_temp.u(301),'VERIFIED_OFFICIAL','ref',pg_temp.u(1)); UPDATE ops.map_assets SET geom=ST_SetSRID(ST_Point(7.2,35.4),4326) WHERE id=pg_temp.u(301);
+SELECT pg_temp.ok('a moved record is no longer official', (SELECT status='PRELIMINARY' FROM ops.feature_quality WHERE record_id=pg_temp.u(301)));
+SELECT pg_temp.refuses('a reference map without control points', $$INSERT INTO ops.reference_maps (name,file_id,extent,source,method,source_crs,control_points,rmse_m,max_error_m) VALUES ('m',pg_temp.u(101),ST_MakeEnvelope(6,34,7,35,4326),'s','m','EPSG:32632','[]',1,2)$$, 'check');
 ROLLBACK;

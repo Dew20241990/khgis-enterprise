@@ -12,6 +12,10 @@
 
 Coordinates must be WGS 84. A Shapefile needs its `.prj` file in the zip.
 
+## Maps of Khenchela
+
+Files, sources and errors are in [CARTOGRAPHY](CARTOGRAPHY.md). An import keeps the reliability, accuracy, date and coordinate system written in each GeoJSON feature (`verification`, `accuracyM`, `digitizedOn`, `sourceCrs`, `source`), and marks the rest unverified.
+
 ## Changing the database structure
 
 Add a new numbered file to `backend/database/migrations`; never edit one already applied (`migrate.sh` refuses it). Test on a restored backup, make a backup, then restart the services: migrations run before the API starts.

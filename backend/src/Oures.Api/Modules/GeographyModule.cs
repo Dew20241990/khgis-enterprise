@@ -108,6 +108,7 @@ public static class GeographyModule
             var geom = Area(tx, r.Geometry);
             tx.Exec("UPDATE geo.commune_boundaries SET status = 'REPLACED' WHERE commune_id = $1 AND status <> 'REPLACED'", id);
             var made = tx.Scalar("INSERT INTO geo.commune_boundaries (commune_id, geom, source, file_name, status, imported_by) VALUES ($1,$2::geometry,$3,$4,$5,$6) RETURNING id", id, geom, Check.Text(r.Source, "source", 300), Check.Opt(r.FileName, "fileName", 200), r.Verified == true ? "VERIFIED" : "PENDING", tx.Me.Id)!;
+            CartographyModule.Save(tx, "communeBoundaries", Guid.Parse(made), new(r.Verified == true ? "VERIFIED_OFFICIAL" : "UNVERIFIED", r.Source, null, null, null, r.Verified == true ? r.Source : ""));
             return tx.Doc("communeBoundaries", made);
         }));
         api.MapPost("/communes/{id}/boundary/archive", (string id, Withdrawal r, HttpContext c) => c.Command("geo.import", "archive", tx =>

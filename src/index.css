@@ -202,3 +202,45 @@ html.dark .leaflet-control-zoom a {
 .sketch-mover { width: 26px; height: 26px; background: #0a5a9c; border: 2px solid #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.4); cursor: move; }
 .sketch-mover::after { content: ''; position: absolute; inset: 5px; background: linear-gradient(#fff, #fff) center / 2px 100% no-repeat, linear-gradient(#fff, #fff) center / 100% 2px no-repeat; }
 .sketch-pin { width: 26px; height: 26px; background: #d97706; border: 3px solid #fff; box-shadow: 0 1px 6px rgb(0 0 0 / 0.5); }
+
+/* Names and pictograms on the maps */
+.map-symbol, .map-label-box { background: none; border: 0; }
+.map-label { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; white-space: nowrap; font: 600 12px/17px Inter, sans-serif; color: #0f172a; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff; }
+.map-label span[lang='ar'] { font: 600 13px/17px 'IBM Plex Sans Arabic', sans-serif; }
+.map-label-sectors, .map-label-neighborhoods, .map-label-green { color: color-mix(in srgb, var(--tone) 75%, #000); }
+.map-label-road { flex-direction: column; border: 1px solid var(--tone); border-radius: 4px; background: #fff; text-shadow: none; }
+
+/* A map sheet at its real size, on the screen and on paper */
+.map-paper { position: fixed; inset: 0; z-index: 150; display: flex; flex-direction: column; background: #cbd5e1; }
+.map-paper-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem; padding: 0.75rem 1rem; background: #fff; border-bottom: 1px solid #cbd5e1; font-size: 0.875rem; max-height: 50vh; overflow-y: auto; }
+.map-paper-tools label { display: flex; flex-direction: column; gap: 0.25rem; font-weight: 500; }
+html.dark .map-paper-tools { background: #0f172a; border-color: #334155; }
+.map-sheet-room { flex: 1; min-height: 0; overflow: auto; padding: 1.5rem; }
+.map-sheet { box-sizing: border-box; margin: 0 auto; background: #fff; color: #0f172a; box-shadow: 0 10px 30px rgb(15 23 42 / 0.25); font-size: 8.5pt; line-height: 1.5; overflow: hidden; }
+.map-sheet header { display: flex; align-items: center; gap: 5mm; margin-bottom: 3mm; border-bottom: 0.6mm solid #0a5a9c; padding-bottom: 2mm; box-sizing: border-box; }
+.map-sheet header img { width: 17mm; height: 17mm; }
+.map-sheet header div { flex: 1; min-width: 0; }
+.map-sheet h1 { font-size: 15pt; font-weight: 700; line-height: 1.3; }
+.map-sheet h2 { font-size: 10pt; font-weight: 700; margin-bottom: 1mm; }
+.map-body { display: flex; gap: 4mm; }
+.map-frame { position: relative; isolation: isolate; box-sizing: border-box; border: 0.3mm solid #0f172a; overflow: hidden; flex: none; }
+.map-warning { position: absolute; inset-inline: 0; bottom: 0; z-index: 900; margin: 0; padding: 1.2mm 3mm; background: #fff; border-top: 0.5mm solid #b91c1c; color: #991b1b; font-weight: 600; font-size: 8.5pt; line-height: 1.45; }
+.map-warning[dir] { text-align: start; }
+.map-sheet aside { display: flex; flex-direction: column; justify-content: space-between; gap: 3mm; overflow: hidden; }
+.map-legend { min-height: 0; overflow: hidden; }
+.map-legend li:not(:has(> ul)) { display: flex; align-items: center; gap: 2mm; }
+.map-legend li ul { margin-inline-start: 2mm; }
+.map-about dl { display: grid; grid-template-columns: auto 1fr; gap: 0.3mm 2.5mm; }
+.map-about dt { color: #475569; }
+.map-about dd { min-width: 0; overflow-wrap: anywhere; }
+.map-sheet footer { box-sizing: border-box; padding-top: 2.5mm; font-size: 7.5pt; color: #475569; display: flex; flex-direction: column; justify-content: space-between; }
+.map-sheet footer > div { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; font-size: 8.5pt; color: #0f172a; min-height: 0; flex: 1; overflow: hidden; }
+.map-sheet:not(.wide) .map-legend > ul { columns: 2; column-gap: 4mm; }
+@media print {
+  html.printing-map .map-paper { position: static; display: block; background: none; }
+  html.printing-map .map-paper-tools { display: none; }
+  html.printing-map .map-sheet-room { padding: 0; overflow: visible; }
+  html.printing-map .map-sheet { box-shadow: none; margin: 0; break-after: avoid; }
+  html.printing-map .map-sheet * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html.printing-map .map-paper .no-paper { display: none; }
+}
