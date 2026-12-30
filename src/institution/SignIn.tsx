@@ -24,9 +24,10 @@ export function SignIn() {
   );
   return (
     <div className="grid min-h-screen bg-white text-ink-900 dark:bg-ink-950 dark:text-ink-100 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <div className="flex flex-col items-center justify-center gap-5 bg-success-900 px-6 py-8 text-center text-white lg:gap-8 lg:p-12">
-        <BrandLogo size={240} className="!h-28 !w-28 lg:!h-60 lg:!w-60" />
-        <div><p className="text-2xl font-bold lg:text-3xl">{t('appShort')}</p><p className="mt-2 max-w-md text-base text-success-100">{t('appName')}</p></div>
+      <div className="relative flex flex-col items-center justify-center gap-5 overflow-hidden bg-side px-6 py-8 text-center text-white lg:gap-8 lg:p-12">
+        <Contours />
+        <BrandLogo size={240} className="relative !h-28 !w-28 lg:!h-60 lg:!w-60" />
+        <div className="relative"><p className="text-2xl font-bold lg:text-3xl">{t('appShort')}</p><p className="mt-2 max-w-md text-base text-success-100">{t('appName')}</p></div>
       </div>
       <div className="flex flex-col"><div className="flex justify-end p-4"><LanguageButtons /></div>
       <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center px-5 pb-16">
@@ -43,4 +44,9 @@ export function SignIn() {
       </main></div>
     </div>
   );
+}
+/** Contour lines, as on a relief map. Decoration only. */
+function Contours() {
+  const ring = (r: number, k: number) => Array.from({ length: 73 }, (_, i) => { const a = (i * Math.PI) / 36; const d = r * (1 + 0.16 * Math.sin(3 * a + k) + 0.09 * Math.cos(5 * a - k * 1.7)); return `${i ? 'L' : 'M'}${(d * Math.cos(a)).toFixed(1)} ${(d * 0.8 * Math.sin(a)).toFixed(1)}`; }).join('');
+  return <svg aria-hidden="true" className="absolute inset-0 h-full w-full" viewBox="-300 -400 600 800" preserveAspectRatio="xMidYMid slice"><g fill="none" stroke="#97D36F" strokeOpacity=".16">{Array.from({ length: 15 }, (_, i) => <path key={i} d={ring(90 + i * 34, 0.4 + i * 0.13)} strokeWidth={i % 5 ? 1 : 2} />)}</g></svg>;
 }

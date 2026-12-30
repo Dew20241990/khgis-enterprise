@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { Loader2 } from 'lucide-react';
+import { useCallback, useMemo, useState, type ReactNode, useEffect, useId, useRef } from 'react';
+import { ChevronDown, Loader2 } from 'lucide-react';
 import type { TranslationKey } from '@/i18n/translations';
 import { useApp } from '@/store/appStore';
 import { formatDate, formatNumber } from '@/lib/format';
@@ -72,13 +72,23 @@ export function Pill({ group, code }: { group: string; code: string | null | und
   const l = useL();
   return code ? <Badge tone={TONES[code] ?? 'neutral'} dot>{l.e(group, code)}</Badge> : <span className="text-ink-500">—</span>;
 }
-export function Btn({ children, onClick, kind = 'outline', busy, disabled, icon, type = 'button', className }: { children?: ReactNode; onClick?: () => void; kind?: 'primary' | 'outline' | 'ghost' | 'danger'; busy?: boolean; disabled?: boolean; icon?: ReactNode; type?: 'button' | 'submit'; className?: string }) {
+export function Btn({ children, onClick, kind = 'outline', busy, disabled, icon, type = 'button', className, pressed }: { pressed?: boolean; children?: ReactNode; onClick?: () => void; kind?: 'primary' | 'outline' | 'ghost' | 'danger'; busy?: boolean; disabled?: boolean; icon?: ReactNode; type?: 'button' | 'submit'; className?: string }) {
   const k = { primary: 'btn-primary', outline: 'btn-outline', ghost: 'btn-ghost', danger: 'btn bg-danger-600 text-white hover:bg-danger-700' }[kind];
-  return <button type={type} onClick={onClick} disabled={disabled || busy} className={cn(k, 'min-h-[2.75rem]', className)}>{busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : icon}{children}</button>;
+  return <button type={type} onClick={onClick} disabled={disabled || busy} aria-pressed={pressed} className={cn(k, 'min-h-[2.75rem]', pressed && 'border-brand-500 bg-brand-50 text-brand-800 dark:bg-brand-600/25 dark:text-brand-100', className)}>{busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : icon}{children}</button>;
+}
+/** A button that opens a short list of choices. Closed by a choice, Escape or a click elsewhere. */
+export function Menu({ name, label, icon, children }: { name: string; label: string; icon?: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false); const box = useRef<HTMLDivElement>(null); const button = useRef<HTMLButtonElement>(null); const id = useId();
+  useEffect(() => {
+    if (!open) return; box.current?.querySelector<HTMLElement>('[data-list] button')?.focus();
+    const away = (e: Event) => { if (!box.current?.contains(e.target as Node)) setOpen(false); }; const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); button.current?.focus(); } };
+    document.addEventListener('pointerdown', away); document.addEventListener('focusin', away); document.addEventListener('keydown', key); return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('focusin', away); document.removeEventListener('keydown', key); };
+  }, [open]);
+  return <div ref={box} className="relative"><button ref={button} type="button" data-menu={name} aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="btn-outline min-h-[2.75rem]">{icon}{label}<ChevronDown className={cn('h-4 w-4 transition-transform', open && 'rotate-180')} aria-hidden="true" /></button>{open && <div id={id} data-list="" onClick={() => setOpen(false)} className="card absolute start-0 top-full z-[1300] mt-1 w-60 p-1.5 shadow-lifted">{children}</div>}</div>;
 }
 export function Tabs<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { id: T; label: string; count?: number }[] }) {
   return (
-    <div role="tablist" className="mb-4 flex gap-1 overflow-x-auto rounded-lg bg-ink-100 p-1 dark:bg-ink-800/60">
+    <div role="tablist" className="mb-4 flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg bg-ink-200/60 p-1 dark:bg-ink-800/60">
       {items.map((i) => (
         <button key={i.id} role="tab" aria-selected={value === i.id} onClick={() => onChange(i.id)} className={cn('min-h-[2.5rem] whitespace-nowrap rounded-md px-3 text-sm font-medium transition', value === i.id ? 'bg-white text-brand-700 shadow-soft dark:bg-ink-900 dark:text-brand-300' : 'text-ink-600 hover:text-ink-900 dark:text-ink-300 dark:hover:text-white')}>
           {i.label}{i.count !== undefined && <span className="ms-1.5 text-xs tabular-nums text-ink-500 dark:text-ink-400">{i.count}</span>}
@@ -92,9 +102,9 @@ export function Facts({ items }: { items: [string, ReactNode][] }) {
 }
 export function Figure({ label, value, tone, unit }: { label: string; value: ReactNode; tone?: 'danger' | 'warning'; unit?: string }) {
   return (
-    <div className="px-4 py-3">
-      <p className={cn('text-2xl font-bold tabular-nums', tone === 'danger' ? 'text-danger-600 dark:text-danger-400' : tone === 'warning' ? 'text-warning-700 dark:text-warning-400' : 'text-ink-900 dark:text-white')}>{value}{unit && <> <span className="text-sm font-medium text-ink-500">{unit}</span></>}</p>
-      <p className="mt-0.5 text-xs text-ink-500 dark:text-ink-400">{label}</p>
+    <div className="min-w-0 px-4 py-2.5 max-sm:px-3">
+      <p className={cn('text-xl font-bold tabular-nums', tone === 'danger' ? 'text-danger-600 dark:text-danger-400' : tone === 'warning' ? 'text-warning-700 dark:text-warning-400' : 'text-ink-900 dark:text-white')}>{value}{unit && <> <span className="text-sm font-medium text-ink-500">{unit}</span></>}</p>
+      <p className="mt-0.5 text-sm text-ink-600 hyphens-auto break-words dark:text-ink-300">{label}</p>
     </div>
   );
 }

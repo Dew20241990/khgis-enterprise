@@ -4,7 +4,7 @@ Phases 4 (manual waste), 2 (map editing, Arabic interface) and the map analysis 
 
 | Check | Result on this version |
 |---|---|
-| `npm run verify` | types, lint, 320 tests, production build: pass |
+| `npm run verify` | types, lint, 323 tests, production build: pass |
 | `backend/database/tests/run.sh` | 78 of 78 on PostgreSQL 16 / PostGIS 3.4 |
 | `backend/database/tests/upgrade.sh` | 6 of 6: verified backup, migration of a database with older records, restore, comparison |
 | `backend/tests/run.sh` | 68 of 68 on a real database |
@@ -22,6 +22,7 @@ The browser run uses eight accounts, a phone, connection cuts and a server stop,
 - **Main map:** drawing a polygon, a street and a route; adding and moving a lighting pole and a container; changing a shape corner by corner with undo; editing details; archive, restore, delete; persistence after reload; a second authorised account; refusal of an unauthorised account in the screen and in the API; GeoJSON export, trial and import; rights per layer; adding a background.
 - **Phone tracking, server side and screens:** session, batches, duplicates, late positions, live state, history with stops and gaps, list of consultations, refusals.
 - **Cartography:** reliability of each record, reference map with its measured error, names in Arabic and French, road classes and pictograms, import of 18 roads and 20 boundaries with preview, printed sheets A4 and A3.
+- **Visual revision:** grouped menu, dashboard, map workspace, sign-in, type sizes. No change to the database or the API. Compared with the earlier screens at three sizes.
 - **Interface:** Arabic fonts in four weights served by the application, language change without losing the page, dialogs with the keyboard alone, narrow menu.
 
 ## Implemented, not fully verified

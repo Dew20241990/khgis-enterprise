@@ -38,6 +38,7 @@ export default {
           400: '#2DD4BF', 500: '#14B8A6', 600: '#0D9488', 700: '#0F766E',
           800: '#115E59', 900: '#134E4A',
         },
+        side: '#0B3D1F',
         warning: {
           50: '#FFFBEB', 100: '#FEF3C7', 200: '#FDE68A', 300: '#FCD34D',
           400: '#FBBF24', 500: '#F59E0B', 600: '#D97706', 700: '#B45309',
@@ -52,7 +53,7 @@ export default {
       borderColor: { field: '#8391A7' },
       boxShadow: {
         'soft': '0 1px 2px 0 rgba(15,23,42,0.04), 0 1px 3px 0 rgba(15,23,42,0.06)',
-        'card': '0 1px 3px rgba(15,23,42,0.06), 0 1px 2px rgba(15,23,42,0.04)',
+        'card': '0 1px 2px rgba(15,23,42,0.04)',
         'lifted': '0 10px 30px -12px rgba(15,23,42,0.18), 0 4px 12px -6px rgba(15,23,42,0.10)',
         'glass': '0 8px 32px rgba(15,23,42,0.12)',
         'gov': '0 2px 8px -2px rgba(15,76,129,0.12), 0 4px 16px -4px rgba(15,76,129,0.08)',

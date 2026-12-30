@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, ChevronRight, CloudOff, FlaskConical, LogOut, Menu, Moon, PanelRightClose, PanelRightOpen, RefreshCw, Sun, UploadCloud, X } from 'lucide-react';
+import { Bell, ChevronDown, ChevronRight, CloudOff, FlaskConical, LogOut, Menu, Moon, PanelRightClose, PanelRightOpen, RefreshCw, Sun, UploadCloud, X } from 'lucide-react';
 import { BrandLogo } from '@/components/shell/BrandLogo';
 import { Modal } from '@/components/ui/Modal';
 import { toast } from '@/components/ui/toastStore';
@@ -10,7 +10,7 @@ import { useApp } from '@/store/appStore';
 import { api, useConnection } from './core/client';
 import { flush, useOutbox } from './core/outbox';
 import { change, signOut, sync, useSession } from './core/store';
-import { NAV } from './nav';
+import { NAV, whereIs } from './nav';
 import { switchWorkspace } from './workspace';
 import { Btn, useL } from './ui/kit';
 
@@ -33,20 +33,25 @@ function ConnectionBadge() {
 const narrowSaved = () => { try { return localStorage.getItem('oures.sidebar') === 'narrow'; } catch { return false; } };
 /** Section and page, on wide screens. */
 function Trail() {
-  const { t } = useApp(); const { pathname } = useLocation(); const g = NAV.find((x) => x.items.some((i) => i.to !== '/' && pathname.startsWith(i.to))); const i = g?.items.find((x) => x.to !== '/' && pathname.startsWith(x.to));
-  if (!g || !i) return null; const deep = pathname !== i.to;
+  const { t } = useApp(); const { pathname } = useLocation(); const at = whereIs(pathname);
+  if (!at || pathname === '/') return null; const { group: g, item: i } = at; const deep = pathname !== i.to;
   return <nav aria-label={t('c.trail')} className="hidden min-w-0 items-center gap-1.5 text-sm text-ink-600 dark:text-ink-300 xl:flex"><span>{t(g.label)}</span><ChevronRight className="h-3.5 w-3.5 shrink-0 rtl:rotate-180" aria-hidden="true" />{deep ? <Link to={i.to} className="font-medium text-brand-700 hover:underline dark:text-brand-300">{t(i.label)}</Link> : <span aria-current="page" className="font-medium text-ink-900 dark:text-white">{t(i.label)}</span>}</nav>;
 }
+/** Groups left open are a habit of one person on one computer. */
+const openSaved = (): string[] => { try { const v: unknown = JSON.parse(localStorage.getItem('oures.nav') ?? 'null'); return Array.isArray(v) ? v.map(String) : ['n.command']; } catch { return ['n.command']; } };
 function Nav({ onPick, narrow }: { onPick?: () => void; narrow?: boolean }) {
-  const { t } = useApp(); const perms = useSession((s) => s.user?.permissions) ?? [];
-  return <nav aria-label={t('c.menu')} className={cn('sidebar-scroll flex-1 overflow-y-auto px-3 py-4', narrow ? 'space-y-3' : 'space-y-5')}>{NAV.map((g) => {
-    const items = g.items.filter((i) => perms.includes(i.needs));
-    return items.length > 0 && <div key={g.label}>{narrow ? <hr className="mb-3 border-white/15 first:hidden" /> : <p className="mb-1 px-3 text-xs font-medium text-success-200">{t(g.label)}</p>}{items.map((i) => <NavLink key={i.to} to={i.to} end={i.to === '/'} onClick={onPick} title={narrow ? t(i.label) : undefined} aria-label={narrow ? t(i.label) : undefined} className={({ isActive }) => cn('side-link', narrow && 'justify-center px-0', isActive && 'side-link-active')}><i.icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />{!narrow && <span className="min-w-0 flex-1 leading-snug">{t(i.label)}</span>}</NavLink>)}</div>;
+  const { t } = useApp(); const perms = useSession((s) => s.user?.permissions) ?? []; const { pathname } = useLocation(); const here = whereIs(pathname)?.group.label; const uid = useId(); const [open, setOpen] = useState(openSaved); const [shut, setShut] = useState<string | null>(null);
+  const toggle = (id: string, now: boolean) => { const next = now ? open.filter((x) => x !== id) : [...open, id]; setOpen(next); setShut(now && id === here ? pathname : null); try { localStorage.setItem('oures.nav', JSON.stringify(next)); } catch { /* a convenience only */ } };
+  return <nav aria-label={t('c.menu')} className={cn('sidebar-scroll flex-1 overflow-y-auto px-3 py-3', narrow ? 'space-y-2' : 'space-y-1')}>{NAV.map((g) => {
+    const items = g.items.filter((i) => perms.includes(i.needs)); if (!items.length) return null;
+    const isHere = g.label === here; const shown = narrow || open.includes(g.label) || (isHere && shut !== pathname); const id = `${uid}${g.label}`;
+    return <div key={g.label}>{narrow ? <hr className="mb-2 border-white/15" /> : <button type="button" aria-expanded={shown} aria-controls={id} onClick={() => toggle(g.label, shown)} className={cn('side-group', isHere && 'text-white')}><g.icon className="h-[18px] w-[18px] shrink-0 text-success-300" aria-hidden="true" /><span className="min-w-0 flex-1 text-start leading-snug">{t(g.label)}</span><ChevronDown className={cn('h-4 w-4 shrink-0 text-success-200 transition-transform', !shown && 'ltr:-rotate-90 rtl:rotate-90')} aria-hidden="true" /></button>}
+      {shown && <div id={id} className={narrow ? 'space-y-1' : 'mb-2 ms-[1.3rem] space-y-0.5 border-s border-white/15 ps-2'}>{items.map((i) => <NavLink key={i.to} to={i.to} end={i.to === '/'} onClick={onPick} title={narrow ? t(i.label) : undefined} aria-label={narrow ? t(i.label) : undefined} className={({ isActive }) => cn('side-link', narrow && 'justify-center px-0', isActive && 'side-link-active')}><i.icon className={cn('shrink-0', narrow ? 'h-5 w-5' : 'h-4 w-4')} aria-hidden="true" />{!narrow && <span className="min-w-0 flex-1 leading-snug">{t(i.label)}</span>}</NavLink>)}</div>}</div>;
   })}</nav>;
 }
 export function Shell({ children }: { children: ReactNode }) {
   const l = useL(); const { t, theme, toggleTheme } = useApp(); const { user, data, cached, cachedAt } = useSession(); const pending = useOutbox((s) => s.items); const location = useLocation(); const navigate = useNavigate();
-  const [open, setOpen] = useState(false); const [bell, setBell] = useState(false); const [leaving, setLeaving] = useState(false); const unread = data.notices.filter((n) => !n.readAt).length;
+  const role = data.roles.find((r) => r.code === user?.roles[0]); const [open, setOpen] = useState(false); const [bell, setBell] = useState(false); const [leaving, setLeaving] = useState(false); const unread = data.notices.filter((n) => !n.readAt).length;
   useEffect(() => { window.scrollTo(0, 0); }, [location.pathname]);
   const out = async () => { try { await signOut(); } catch { toast.warning(t('c.logoutOffline')); } };
   const [narrow, setNarrow] = useState(narrowSaved); const drawer = useRef<HTMLDivElement>(null);
@@ -57,8 +62,8 @@ export function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen bg-ink-50 text-ink-900 dark:bg-ink-950 dark:text-ink-100">
       <a href="#content" className="sr-only z-[200] rounded-lg bg-white px-4 py-2 font-medium text-brand-700 focus:not-sr-only focus:fixed focus:start-4 focus:top-3">{t('c.skip')}</a>
-      <aside className={cn('sticky top-0 hidden h-screen shrink-0 flex-col bg-success-900 text-white dark:border-e dark:border-ink-800 lg:flex', narrow ? 'w-[4.75rem]' : 'w-[17rem]')}>{brand(narrow)}<Nav narrow={narrow} /><div className="shrink-0 border-t border-white/15"><button type="button" onClick={fold} aria-expanded={!narrow} title={t(narrow ? 'c.unfold' : 'c.fold')} className={cn('side-link mx-3 my-2 w-[calc(100%-1.5rem)]', narrow && 'justify-center px-0')}>{narrow ? <PanelRightOpen className="h-[18px] w-[18px] ltr:rotate-180" aria-hidden="true" /> : <PanelRightClose className="h-[18px] w-[18px] ltr:rotate-180" aria-hidden="true" />}<span className={narrow ? 'sr-only' : ''}>{t(narrow ? 'c.unfold' : 'c.fold')}</span></button></div></aside>
-      {open && <div className="fixed inset-0 z-[90] lg:hidden"><div className="absolute inset-0 bg-ink-950/50" onClick={() => setOpen(false)} /><div ref={drawer} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t('c.menu')} className="absolute inset-y-0 start-0 flex w-[19rem] max-w-[88vw] flex-col bg-success-900 text-white outline-none"><div className="pe-12">{brand(false)}</div><button aria-label={t('ui.dialog.close')} className="absolute end-2 top-3 grid h-11 w-11 place-items-center rounded-lg text-white hover:bg-white/10" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button><Nav onPick={() => setOpen(false)} /></div></div>}
+      <aside className={cn('sticky top-0 hidden h-screen shrink-0 flex-col bg-side text-white dark:border-e dark:border-ink-800 lg:flex', narrow ? 'w-[4.75rem]' : 'w-[17rem]')}>{brand(narrow)}<Nav narrow={narrow} /><div className="shrink-0 border-t border-white/15"><button type="button" onClick={fold} aria-expanded={!narrow} title={t(narrow ? 'c.unfold' : 'c.fold')} className={cn('side-link mx-3 my-2 w-[calc(100%-1.5rem)]', narrow && 'justify-center px-0')}>{narrow ? <PanelRightOpen className="h-[18px] w-[18px] ltr:rotate-180" aria-hidden="true" /> : <PanelRightClose className="h-[18px] w-[18px] ltr:rotate-180" aria-hidden="true" />}<span className={narrow ? 'sr-only' : ''}>{t(narrow ? 'c.unfold' : 'c.fold')}</span></button></div></aside>
+      {open && <div className="fixed inset-0 z-[90] lg:hidden"><div className="absolute inset-0 bg-ink-950/50" onClick={() => setOpen(false)} /><div ref={drawer} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t('c.menu')} className="absolute inset-y-0 start-0 flex w-[19rem] max-w-[88vw] flex-col bg-side text-white outline-none"><div className="pe-12">{brand(false)}</div><button aria-label={t('ui.dialog.close')} className="absolute end-2 top-3 grid h-11 w-11 place-items-center rounded-lg text-white hover:bg-white/10" onClick={() => setOpen(false)}><X className="h-5 w-5" /></button><Nav onPick={() => setOpen(false)} /><div className="flex shrink-0 justify-center border-t border-white/15 p-3 text-ink-900 sm:hidden"><LanguageButtons /></div></div></div>}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-40 flex h-16 items-center gap-1.5 border-b border-ink-200 bg-white px-3 dark:border-ink-800 dark:bg-ink-900 lg:gap-3 lg:px-6">
           <button aria-label={t('openSidebar')} className={cn(icon, 'lg:hidden')} onClick={() => setOpen(true)}><Menu className="h-5 w-5" /></button>
@@ -70,12 +75,12 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="hidden sm:block"><LanguageButtons /></div>
           <button className={cn(icon, 'hidden sm:grid')} aria-label={theme === 'light' ? t('darkMode') : t('lightMode')} onClick={toggleTheme}>{theme === 'light' ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}</button>
           <button className={cn(icon, 'relative')} aria-label={t('notifications')} onClick={() => { setBell(true); if (unread) void change(() => api.post('/notifications/read')).then(() => undefined, () => undefined); }}><Bell className="h-5 w-5" />{unread > 0 && <span className="absolute end-1 top-1 grid h-4 min-w-[1rem] place-items-center rounded-full bg-danger-600 px-1 text-2xs font-bold text-white">{unread}</span>}</button>
-          <span className="hidden max-w-[10rem] truncate px-2 text-sm font-medium xl:inline">{user?.displayName}</span>
+          <span className="hidden max-w-[11rem] px-2 text-sm leading-tight xl:block"><span className="block truncate font-semibold">{user?.displayName}</span>{role && <span className="block truncate text-xs text-ink-600 dark:text-ink-300">{l.name(role)}</span>}</span>
           <button className={icon} aria-label={t('logout')} title={t('logout')} onClick={() => (pending.length ? setLeaving(true) : void out())}><LogOut className="h-5 w-5 rtl:rotate-180" /></button>
         </header>
         {cached && <p role="status" className="border-b border-warning-300 bg-warning-50 px-4 py-2.5 text-sm text-warning-800 dark:border-warning-600/40 dark:bg-warning-600/10 dark:text-warning-200 lg:px-6">{t('c.cachedNotice', { at: l.time(cachedAt) })}</p>}
-        <main id="content" tabIndex={-1} className="outline-none mx-auto w-full max-w-[1600px] flex-1 p-4 lg:p-6">{children}</main>
-        <div className="flex items-center justify-between gap-3 border-t border-ink-200 px-4 py-3 text-xs text-ink-500 dark:border-ink-800 dark:text-ink-400 lg:px-6"><span>{t('govFooter')}</span><span className="sm:hidden"><LanguageButtons /></span><button onClick={() => switchWorkspace('demo')} className="flex items-center gap-1.5 hover:underline"><FlaskConical className="h-3.5 w-3.5" />{t('c.openDemo')}</button></div>
+        <main id="content" tabIndex={-1} className={cn('w-full flex-1 outline-none', location.pathname !== '/map' && 'mx-auto max-w-[1600px] p-4 lg:p-6')}>{children}</main>
+        <div className={cn('flex items-center justify-between gap-3 border-t border-ink-200 px-4 py-3 text-xs', location.pathname === '/map' && 'hidden', 'text-ink-500 dark:border-ink-800 dark:text-ink-400 lg:px-6')}><span>{t('govFooter')}</span><span className="sm:hidden"><LanguageButtons /></span><button onClick={() => switchWorkspace('demo')} className="flex items-center gap-1.5 hover:underline"><FlaskConical className="h-3.5 w-3.5" />{t('c.openDemo')}</button></div>
       </div>
       <Modal open={bell} onClose={() => setBell(false)} title={t('notifications')}>
         {data.notices.length === 0 ? <p className="py-6 text-center text-sm text-ink-500">{t('c.noNotices')}</p> : <ul className="divide-y divide-ink-100 dark:divide-ink-800">{data.notices.map((n) => <li key={n.id}><button className="w-full py-3 text-start text-sm" onClick={() => { setBell(false); navigate(n.link); }}><span className="block font-medium">{t(`notice.${n.kind}` as 'notice.order_assigned')}</span><span className="block text-ink-600 dark:text-ink-300" dir="auto">{n.subject}</span><span className="text-xs text-ink-500">{l.time(n.createdAt)}</span></button></li>)}</ul>}
